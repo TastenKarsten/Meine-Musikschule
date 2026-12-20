@@ -9,9 +9,10 @@ import { SubmitButton } from "@/components/submit-button";
 import { hasPermission, requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
-import { addSlotAction, createContractAction, createHolidayAction, createTariffAction, deleteHolidayAction, endContractAction, endSlotAction, recordExceptionAction, removeExceptionAction, updateContractAction, updateTariffAction } from "@/musikschule/unterricht-actions";
+import { addSlotAction, createContractAction, createHolidayAction, createTariffAction, deleteHolidayAction, endContractAction, importHolidaysThueringenAction, endSlotAction, recordExceptionAction, removeExceptionAction, updateContractAction, updateTariffAction } from "@/musikschule/unterricht-actions";
 import { BILLING_MODES, EXCEPTION_KINDS, HOLIDAY_KINDS, TARIFF_KINDS, TAX_RULES, WEEKDAYS, addDays, dayKey, earliestEndDate, formatCents, isDayKey, mondayOf, type Lesson } from "@/musikschule/unterricht";
 import { loadSchedule } from "@/musikschule/unterricht-service";
+import { FERIEN_JAHRE } from "@/musikschule/ferien-thueringen";
 
 export const metadata = { title: "Unterricht" };
 
@@ -290,6 +291,10 @@ async function Ferien({ programId, canManage }: { programId: string; canManage: 
   return <section className="work-panel">
     <div className="panel-heading"><div><CalendarOff size={18} /><h2>Ferien und freie Tage</h2></div></div>
     <p className="ms-muted">In diesen Zeiträumen fällt der feste Unterricht automatisch aus.</p>
+    {canManage ? <form action={importHolidaysThueringenAction} className="inline-form top-gap">
+      <select name="year" defaultValue={String(FERIEN_JAHRE.find((year) => year >= Number(today.slice(0, 4))) ?? FERIEN_JAHRE[0])} aria-label="Jahr">{FERIEN_JAHRE.map((year) => <option key={year} value={year}>{year}</option>)}</select>
+      <SubmitButton className="button small secondary">Schulferien und Feiertage Thüringen übernehmen</SubmitButton>
+    </form> : null}
     {canManage ? <form action={createHolidayAction} className="form-grid top-gap">
       <Field label="Bezeichnung"><input name="name" required placeholder="z. B. Sommerferien" /></Field>
       <Field label="Art"><select name="kind" defaultValue="SCHOOL_HOLIDAY">{Object.entries(HOLIDAY_KINDS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></Field>

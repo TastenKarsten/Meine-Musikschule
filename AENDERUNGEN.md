@@ -65,3 +65,9 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/globals.css`: Klassen `.ms-lesson`, `.ms-day` u. a.
 - `scripts/test-desktop-runtime.mjs`: erwartete Migrationen ergänzt (auch die aus Phase 2 fehlende Anzahl korrigiert)
 - `tests/musikschule-unterricht.test.ts` (neu)
+
+## Ferien Thüringen
+
+- `src/musikschule/ferien-thueringen.ts` (neu): Schulferien Thüringen 2027 und 2028, Feiertage per Osterformel
+- `src/musikschule/unterricht-service.ts`, `unterricht-actions.ts`, `src/app/(director)/unterricht/page.tsx`: Knopf „Schulferien und Feiertage Thüringen übernehmen“
+- `tests/musikschule-*.test.ts`: eigene Test-Musikschule statt der Demodaten, damit die Reihenfolge der Testdateien keine Rolle spielt
