@@ -1,11 +1,12 @@
 // Musikschule: Zusatzangaben in der Personenakte (Anschrift, Geburtsdatum, Einwilligungen, Rechnungsempfänger).
 import Link from "next/link";
-import { Home, Pencil, ReceiptText } from "lucide-react";
+import { GraduationCap, Home, Pencil, Plus, ReceiptText } from "lucide-react";
 import { Field } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { getDb } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { assignBillingPartyAction, createBillingPartyFromPersonAction, savePersonDetailsAction } from "@/musikschule/actions";
+import { WEEKDAYS, dayKey } from "@/musikschule/unterricht";
 import { maskIban } from "@/musikschule/validierung";
 
 function age(birthDate: Date) {
@@ -27,8 +28,10 @@ export async function PersonMusikschulePanel({ personId, isStudent, canViewConta
       msDetails: true,
       msBillingAssignment: { include: { billingParty: true } },
       studentGuardianLinks: { include: { guardian: true } },
+      msContracts: { include: { tariff: true, subject: true, slots: true }, orderBy: { startDate: "desc" } },
     },
   });
+  const today = dayKey(new Date());
   const details = person.msDetails;
   const billing = person.msBillingAssignment?.billingParty ?? null;
   const parties = isStudent && canManageFinancials
@@ -65,6 +68,17 @@ export async function PersonMusikschulePanel({ personId, isStudent, canViewConta
         <div><dt>Datenschutz</dt><dd>{details?.privacyConsentAt ? `Eingewilligt am ${formatDate(details.privacyConsentAt)}` : "Keine Einwilligung erfasst"}</dd></div>
         <div><dt>Fotos/Videos</dt><dd>{details?.photoConsent ? "Erlaubt" : "Nicht erlaubt"}</dd></div>
       </dl>
+    </> : null}
+
+    {isStudent ? <>
+      <div className="section-heading top-gap"><div><h2><GraduationCap size={17} /> Unterricht</h2><p>Verträge und feste Termine</p></div>
+        {canManagePeople ? <Link className="button small secondary" href={`/unterricht?bereich=vertraege&schueler=${person.id}`}><Plus size={15} />Vertrag</Link> : null}
+      </div>
+      {person.msContracts.length ? <dl className="fact-list">{person.msContracts.map((contract) => {
+        const slot = contract.slots.find((candidate) => !candidate.validUntil || dayKey(candidate.validUntil) >= today);
+        const state = contract.status === "ENDED" ? "beendet" : contract.status === "PAUSED" ? "pausiert" : contract.endDate ? `endet ${dayKey(contract.endDate).split("-").reverse().join(".")}` : "aktiv";
+        return <div key={contract.id}><dt><Link className="row-link" href={`/unterricht?bereich=vertraege&vertrag=${contract.id}`}>{contract.subject?.name ?? contract.tariff.name}</Link></dt><dd>{slot ? `${WEEKDAYS[slot.weekday - 1]} ${slot.startTime} Uhr, ${slot.durationMinutes} min` : "Kein fester Termin"} · {state}</dd></div>;
+      })}</dl> : <div className="panel-empty bordered">Noch kein Unterrichtsvertrag.</div>}
     </> : null}
 
     {isStudent && canViewFinancials ? <>

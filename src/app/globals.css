@@ -1173,3 +1173,24 @@ textarea { resize: vertical; }
 
 /* Musikschule: Reiter auf der Stammdaten-Seite */
 .ms-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Musikschule: Wochenplan und Listen im Unterricht */
+.ms-muted { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.ms-week-heading { flex-wrap: wrap; gap: 8px; }
+.ms-week-nav { display: flex; gap: 6px; }
+.ms-day { margin-top: 18px; }
+.ms-day > h3 { margin: 0 0 6px; font-size: 14px; }
+.ms-today > h3 { color: var(--blue, #1f4e79); }
+.ms-lessons { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ms-lesson { display: grid; grid-template-columns: 110px 1fr auto auto; align-items: center; gap: 4px 12px; padding: 9px 12px; background: var(--surface, #fff); border: 1px solid var(--line, #e2e8f0); border-radius: 6px; }
+.ms-lesson-off { opacity: .62; }
+.ms-lesson-off .ms-who { text-decoration: line-through; }
+.ms-time { font-variant-numeric: tabular-nums; font-weight: 700; }
+.ms-state { color: var(--muted); font-size: 12px; }
+.ms-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.ms-exception-form { grid-column: 1 / -1; margin-top: 8px; }
+@media (max-width: 640px) {
+  .ms-lesson { grid-template-columns: 1fr auto; }
+  .ms-who { grid-column: 1 / -1; grid-row: 2; }
+  .ms-state { grid-column: 1 / -1; }
+  .ms-actions { grid-row: 1; grid-column: 2; }
+}

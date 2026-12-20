@@ -45,3 +45,18 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/globals.css`: Klasse `.ms-tabs`
 - `scripts/test-desktop-runtime.mjs`: neue Migration in der erwarteten Liste
 - `tests/musikschule-stammdaten.test.ts` (neu)
+
+## Phase 3 – Unterricht
+
+- `prisma/schema.prisma`: neue Tabellen `MsTariff`, `MsContract`, `MsLessonSlot`, `MsHoliday`, `MsLessonException`; in `Program`, `Person`, `MsLocation`, `MsSubject` nur Rückverweise ergänzt
+- `prisma/migrations/20261220180000_musikschule_unterricht` (neu): legt nur neue Tabellen an
+- `src/musikschule/unterricht.ts` (neu): Kalendertage, Wochenplan mit Ferien, Ausfällen und Verlegungen, Kündigungsfrist, Euro-Eingabe
+- `src/musikschule/unterricht-service.ts`, `unterricht-actions.ts` (neu): Tarife, Verträge, feste Termine (mit Überschneidungsprüfung), Ferien, Ausfälle; jeweils mit Protokolleintrag
+- `src/musikschule/form-helpers.ts` (neu): gemeinsame Helfer der Server-Aktionen, aus `actions.ts` herausgezogen
+- `src/app/(director)/unterricht/page.tsx` (neu): Wochenplan, Verträge, Tarife, Ferien
+- `src/musikschule/components/person-musikschule-panel.tsx`: Abschnitt „Unterricht“ für Schüler
+- `src/components/app-shell.tsx`: Menüpunkt „Unterricht“
+- `src/app/api/backup/route.ts`: neue Tabellen im lesbaren Export
+- `src/app/globals.css`: Klassen `.ms-lesson`, `.ms-day` u. a.
+- `scripts/test-desktop-runtime.mjs`: erwartete Migrationen ergänzt (auch die aus Phase 2 fehlende Anzahl korrigiert)
+- `tests/musikschule-unterricht.test.ts` (neu)

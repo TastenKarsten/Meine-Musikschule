@@ -59,7 +59,7 @@ npm test         # Unit-Tests mit erfundenen Demodaten
 | 0 | Eigene Identität, lokaler Start ✅ |
 | 1 | Deutsche Oberfläche, Euro, deutsches Datumsformat, iPhone/iPad im WLAN ✅ |
 | 2 | Stammdaten: Adressen, Rechnungsempfänger, Unterrichtsorte ✅ |
-| 3 | Unterricht: Tarife, Verträge, Stundenplan, Ferien, Ausfälle |
+| 3 | Unterricht: Tarife, Verträge, Stundenplan, Ferien, Ausfälle ✅ |
 | 4 | Abrechnung: Rechnungen (GoBD), SEPA, Mahnungen |
 | 5 | Steuer: Ausgaben, Fahrtenbuch, EÜR-Export für WISO |
 | 6 | E-Rechnung (ZUGFeRD/XRechnung) |
