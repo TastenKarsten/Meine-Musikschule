@@ -17,19 +17,19 @@ export function DesktopRestore() {
   if (!available) return null;
 
   async function restore() {
-    if (!window.confirm("Restore a Band Office backup? The current database will be preserved as a recovery snapshot, then Band Office will restart.")) return;
+    if (!window.confirm("Eine Sicherung wiederherstellen? Die aktuelle Datenbank wird vorher als Wiederherstellungspunkt gespeichert, danach startet die Mobile Musikschule neu.")) return;
     setWorking(true);
     setMessage("");
     const result = await window.bandosDesktop!.restoreBackup(passphrase);
     if (result.error) setMessage(result.error);
-    else if (result.scheduled) setMessage("Backup verified. Band Office is restarting with the restored database.");
+    else if (result.scheduled) setMessage("Sicherung geprüft. Die Mobile Musikschule startet mit der wiederhergestellten Datenbank neu.");
     setWorking(false);
   }
 
   return <div className="desktop-restore">
-    <div><strong>Restore a desktop backup</strong><span>The selected archive is verified before the current database is replaced.</span></div>
-    <label className="field"><span>Backup passphrase</span><input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="off" placeholder="Leave blank for a readable ZIP" /></label>
-    <button className="button danger" type="button" onClick={() => void restore()} disabled={working}><RotateCcw size={16} />{working ? "Verifying…" : "Choose backup and restore"}</button>
-    {message ? <p className={message.startsWith("Backup verified") ? "inline-success" : "inline-error"}>{message}</p> : null}
+    <div><strong>Sicherung wiederherstellen</strong><span>Das gewählte Archiv wird geprüft, bevor die aktuelle Datenbank ersetzt wird.</span></div>
+    <label className="field"><span>Passphrase der Sicherung</span><input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="off" placeholder="Leer lassen für ein lesbares ZIP" /></label>
+    <button className="button danger" type="button" onClick={() => void restore()} disabled={working}><RotateCcw size={16} />{working ? "Wird geprüft …" : "Sicherung wählen und wiederherstellen"}</button>
+    {message ? <p className={message.startsWith("Sicherung geprüft") ? "inline-success" : "inline-error"}>{message}</p> : null}
   </div>;
 }

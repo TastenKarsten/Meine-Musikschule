@@ -12,7 +12,7 @@ export function getFormFilesRoot() {
 
 function safeExtension(fileName: string) {
   const extension = extname(fileName).toLowerCase().slice(0, 12);
-  if (BLOCKED_EXTENSIONS.has(extension)) throw new Error("Executable and active web files cannot be attached to form responses.");
+  if (BLOCKED_EXTENSIONS.has(extension)) throw new Error("Ausführbare und aktive Webdateien können nicht an Formularantworten angehängt werden.");
   return /^[.a-z0-9_-]*$/.test(extension) ? extension : "";
 }
 
@@ -20,13 +20,13 @@ export function resolveFormStorageKey(storageKey: string) {
   const root = getFormFilesRoot();
   const normalized = normalize(storageKey).replace(/^[/\\]+/, "");
   const absolute = resolve(root, normalized);
-  if (!normalized || relative(root, absolute).startsWith("..") || root === absolute) throw new Error("Invalid form file storage key.");
+  if (!normalized || relative(root, absolute).startsWith("..") || root === absolute) throw new Error("Ungültiger Speicherschlüssel der Formulardatei.");
   return absolute;
 }
 
 export async function storeFormFile(requestId: string, file: File) {
-  if (!file.name || file.size <= 0) throw new Error("Choose a non-empty file.");
-  if (file.size > MAX_FORM_FILE_BYTES) throw new Error("Form uploads cannot exceed 15 MB each.");
+  if (!file.name || file.size <= 0) throw new Error("Eine nicht leere Datei wählen.");
+  if (file.size > MAX_FORM_FILE_BYTES) throw new Error("Uploads zu Formularen dürfen höchstens 15 MB groß sein.");
   const bytes = Buffer.from(await file.arrayBuffer());
   const storageKey = join(requestId, `${randomUUID()}${safeExtension(file.name)}`);
   const absolute = resolveFormStorageKey(storageKey);

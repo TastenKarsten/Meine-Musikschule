@@ -13,7 +13,7 @@ function withMessage(path: string, kind: "success" | "error", message: string) {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "The migration could not be completed.";
+  return error instanceof Error ? error.message : "Die Übernahme konnte nicht abgeschlossen werden.";
 }
 
 export async function previewCutTimeMigrationAction(input: CutTimeMigrationInput) {
@@ -28,7 +28,7 @@ export async function commitCutTimeMigrationAction(formData: FormData) {
   try {
     const user = await requirePermission("RUN_MIGRATION");
     const raw = formData.get("migrationJson");
-    if (typeof raw !== "string") throw new Error("Preview the CutTime migration before committing it.");
+    if (typeof raw !== "string") throw new Error("Vorschau der CutTime-Übernahme vor der Ausführung.");
     const migration = JSON.parse(raw) as CutTimeMigrationInput;
     const db = getDb();
     const { program, operatingPeriod } = await getProgramContext(db);

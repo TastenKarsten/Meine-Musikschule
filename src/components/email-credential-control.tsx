@@ -26,30 +26,30 @@ export function EmailCredentialControl({ environmentCredential }: { environmentC
     const result = await window.bandosDesktop?.storeEmailCredential(password);
     if (result?.error) return setMessage(result.error);
     const invalidated = await fetch("/api/communications/credential-changed", { method: "POST" });
-    if (!invalidated.ok) return setMessage("Credential stored, but mailbox verification could not be reset. Restart and save the connection settings before sending.");
+    if (!invalidated.ok) return setMessage("Passwort gespeichert, aber die Postfachprüfung konnte nicht zurückgesetzt werden. Neu starten und Verbindung erneut speichern.");
     setPassword("");
     setStored(Boolean(result?.stored));
     setRestartRequired(Boolean(result?.restartRequired));
-    setMessage("SMTP credential stored.");
+    setMessage("SMTP-Passwort gespeichert.");
   }
 
   async function clear() {
     const result = await window.bandosDesktop?.clearEmailCredential();
     const invalidated = await fetch("/api/communications/credential-changed", { method: "POST" });
-    if (!invalidated.ok) return setMessage("Credential cleared, but mailbox verification could not be reset. Restart and save the connection settings before sending.");
+    if (!invalidated.ok) return setMessage("Passwort gelöscht, aber die Postfachprüfung konnte nicht zurückgesetzt werden. Neu starten und Verbindung erneut speichern.");
     setStored(false);
     setRestartRequired(Boolean(result?.restartRequired));
-    setMessage("Stored SMTP credential cleared.");
+    setMessage("Gespeichertes SMTP-Passwort gelöscht.");
   }
 
   if (!desktop) {
-    return <div className="credential-state"><KeyRound size={18} /><div><strong>{environmentCredential ? "Credential loaded" : "Credential not loaded"}</strong><small>Environment variable: BANDOS_SMTP_PASSWORD</small></div></div>;
+    return <div className="credential-state"><KeyRound size={18} /><div><strong>{environmentCredential ? "Passwort geladen" : "Passwort nicht geladen"}</strong><small>Umgebungsvariable: BANDOS_SMTP_PASSWORD</small></div></div>;
   }
 
   return <div className="credential-control">
-    <div className="credential-state"><KeyRound size={18} /><div><strong>{stored ? "Secure credential stored" : "No secure credential stored"}</strong><small>{available ? "Operating-system encrypted storage" : "Secure storage unavailable"}</small></div></div>
-    {available ? <div className="credential-actions"><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="SMTP password or app password" autoComplete="new-password" /><button className="button secondary" type="button" onClick={() => void save()} disabled={!password}>Store</button>{stored ? <button className="icon-button" type="button" onClick={() => void clear()} aria-label="Clear stored credential" title="Clear stored credential"><Trash2 size={16} /></button> : null}</div> : null}
+    <div className="credential-state"><KeyRound size={18} /><div><strong>{stored ? "Passwort sicher gespeichert" : "Kein Passwort sicher gespeichert"}</strong><small>{available ? "Vom Betriebssystem verschlüsselter Speicher" : "Sicherer Speicher nicht verfügbar"}</small></div></div>
+    {available ? <div className="credential-actions"><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="SMTP-Passwort oder App-Passwort" autoComplete="new-password" /><button className="button secondary" type="button" onClick={() => void save()} disabled={!password}>Speichern</button>{stored ? <button className="icon-button" type="button" onClick={() => void clear()} aria-label="Gespeichertes Passwort löschen" title="Gespeichertes Passwort löschen"><Trash2 size={16} /></button> : null}</div> : null}
     {message ? <small className="credential-message">{message}</small> : null}
-    {restartRequired ? <button className="button primary" type="button" onClick={() => void window.bandosDesktop?.restart()}><RefreshCw size={16} />Restart Band Office</button> : null}
+    {restartRequired ? <button className="button primary" type="button" onClick={() => void window.bandosDesktop?.restart()}><RefreshCw size={16} />Mobile Musikschule neu starten</button> : null}
   </div>;
 }

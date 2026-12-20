@@ -69,6 +69,6 @@ export function CutTimeLibraryImport() {
       <form action={commitCutTimeLibraryImportAction}><input type="hidden" name="libraryImportJson" value={preview?.ready && input ? JSON.stringify(input) : ""} /><SubmitButton className="button primary" disabled={!preview?.ready}><ArrowRight size={16} />Import {preview?.count ?? 0} library sets</SubmitButton></form>
     </section>
 
-    <Link className="text-link import-back-link" href="/library"><ArrowLeft size={15} />Back to music library</Link>
+    <Link className="text-link import-back-link" href="/library"><ArrowLeft size={15} />Zurück zur Notenbibliothek</Link>
   </div>;
 }

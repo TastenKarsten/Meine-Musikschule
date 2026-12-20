@@ -12,7 +12,7 @@ export function getLibraryFilesRoot() {
 
 function safeExtension(fileName: string) {
   const extension = extname(fileName).toLowerCase().slice(0, 12);
-  if (BLOCKED_EXTENSIONS.has(extension)) throw new Error("Executable and active web files cannot be stored in the music library.");
+  if (BLOCKED_EXTENSIONS.has(extension)) throw new Error("Ausführbare und aktive Webdateien können nicht in der Notenbibliothek gespeichert werden.");
   return /^[.a-z0-9_-]*$/.test(extension) ? extension : "";
 }
 
@@ -20,13 +20,13 @@ export function resolveLibraryStorageKey(storageKey: string) {
   const root = getLibraryFilesRoot();
   const normalized = normalize(storageKey).replace(/^[/\\]+/, "");
   const absolute = resolve(root, normalized);
-  if (!normalized || relative(root, absolute).startsWith("..") || resolve(root) === absolute) throw new Error("Invalid library file storage key.");
+  if (!normalized || relative(root, absolute).startsWith("..") || resolve(root) === absolute) throw new Error("Ungültiger Speicherschlüssel der Bibliotheksdatei.");
   return absolute;
 }
 
 export async function storeLibraryFile(itemId: string, file: File) {
-  if (!file.name || file.size <= 0) throw new Error("Choose a non-empty file.");
-  if (file.size > MAX_LIBRARY_FILE_BYTES) throw new Error("Library files cannot exceed 25 MB each.");
+  if (!file.name || file.size <= 0) throw new Error("Eine nicht leere Datei wählen.");
+  if (file.size > MAX_LIBRARY_FILE_BYTES) throw new Error("Bibliotheksdateien dürfen höchstens 25 MB groß sein.");
   const bytes = Buffer.from(await file.arrayBuffer());
   const storageKey = join(itemId, `${randomUUID()}${safeExtension(file.name)}`);
   const absolute = resolveLibraryStorageKey(storageKey);

@@ -55,7 +55,7 @@ function integer(formData: FormData, key: string, fallback?: number) {
   const value = text(formData, key);
   if (!value && fallback !== undefined) return fallback;
   const parsed = Number(value);
-  if (!Number.isInteger(parsed)) throw new Error("Enter a whole number.");
+  if (!Number.isInteger(parsed)) throw new Error("Ganze Zahl eingeben.");
   return parsed;
 }
 
@@ -63,7 +63,7 @@ function dateTime(formData: FormData, key: string) {
   const value = text(formData, key);
   if (!value) return null;
   const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) throw new Error("Enter a valid date and time.");
+  if (Number.isNaN(parsed.getTime())) throw new Error("Gültiges Datum mit Uhrzeit eingeben.");
   return parsed;
 }
 
@@ -72,7 +72,7 @@ function checked(formData: FormData, key: string) {
 }
 
 function message(error: unknown) {
-  return error instanceof Error ? error.message : "The event operation could not be completed.";
+  return error instanceof Error ? error.message : "Der Vorgang zum Termin konnte nicht abgeschlossen werden.";
 }
 
 function withMessage(path: string, kind: "success" | "error", value: string) {
@@ -84,7 +84,7 @@ async function actor(permission: "MANAGE_EVENTS" | "RECORD_ATTENDANCE") {
 }
 
 function eventVisibility(value: string) {
-  if (!Object.values(EventVisibility).includes(value as EventVisibility)) throw new Error("Choose public or private visibility.");
+  if (!Object.values(EventVisibility).includes(value as EventVisibility)) throw new Error("Öffentlich oder privat wählen.");
   return value as EventVisibility;
 }
 
@@ -93,7 +93,7 @@ export async function createEventAction(formData: FormData) {
   try {
     const { program, operatingPeriod } = await getProgramContext(getDb());
     const startsAt = dateTime(formData, "startsAt");
-    if (!startsAt) throw new Error("Event start is required.");
+    if (!startsAt) throw new Error("Terminbeginn fehlt.");
     const result = await createEvent(getDb(), {
       programId: program.id,
       operatingPeriodId: operatingPeriod.id,
@@ -116,14 +116,14 @@ export async function createEventAction(formData: FormData) {
     redirect(withMessage("/events", "error", message(error)));
   }
   revalidatePath("/events");
-  redirect(withMessage(`/events/${eventId}`, "success", "Event created with a roster snapshot from the selected groups."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Termin mit Teilnehmerliste aus den gewählten Gruppen angelegt."));
 }
 
 export async function updateEventAction(formData: FormData) {
   const eventId = text(formData, "eventId");
   try {
     const startsAt = dateTime(formData, "startsAt");
-    if (!startsAt) throw new Error("Event start is required.");
+    if (!startsAt) throw new Error("Terminbeginn fehlt.");
     await updateEvent(getDb(), eventId, {
       name: text(formData, "name"),
       description: optional(formData, "description"),
@@ -142,20 +142,20 @@ export async function updateEventAction(formData: FormData) {
   }
   revalidatePath("/events");
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Event details updated."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Termin aktualisiert."));
 }
 
 export async function setEventStatusAction(formData: FormData) {
   const eventId = text(formData, "eventId");
   try {
     const value = text(formData, "status");
-    if (!Object.values(EventStatus).includes(value as EventStatus)) throw new Error("Choose a valid event status.");
+    if (!Object.values(EventStatus).includes(value as EventStatus)) throw new Error("Gültigen Terminstatus wählen.");
     await setEventStatus(getDb(), eventId, value as EventStatus, await actor("MANAGE_EVENTS"));
   } catch (error) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath("/events");
-  redirect(withMessage(`/events/${eventId}`, "success", "Event status updated."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Terminstatus aktualisiert."));
 }
 
 export async function addEventGroupAction(formData: FormData) {
@@ -178,7 +178,7 @@ export async function removeEventGroupAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Group source removed. Existing roster history was preserved."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Gruppenquelle entfernt. Die bisherige Teilnehmerliste bleibt erhalten."));
 }
 
 export async function refreshEventRosterAction(formData: FormData) {
@@ -201,7 +201,7 @@ export async function addEventParticipantAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Person added to the event roster."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Person zur Teilnehmerliste hinzugefügt."));
 }
 
 export async function removeEventParticipantAction(formData: FormData) {
@@ -212,20 +212,20 @@ export async function removeEventParticipantAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Person removed from the active roster; prior RSVP and attendance history remain."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Person von der Teilnehmerliste entfernt; Rückmeldung und Anwesenheit bleiben im Verlauf."));
 }
 
 export async function recordEventRsvpAction(formData: FormData) {
   const eventId = text(formData, "eventId");
   try {
     const value = text(formData, "status");
-    if (!Object.values(EventRsvpStatus).includes(value as EventRsvpStatus)) throw new Error("Choose a valid RSVP status.");
+    if (!Object.values(EventRsvpStatus).includes(value as EventRsvpStatus)) throw new Error("Gültige Rückmeldung wählen.");
     await recordEventRsvp(getDb(), text(formData, "participantId"), value as EventRsvpStatus, await actor("MANAGE_EVENTS"));
   } catch (error) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "RSVP updated."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Rückmeldung aktualisiert."));
 }
 
 export async function recordAttendanceAction(formData: FormData) {
@@ -233,10 +233,10 @@ export async function recordAttendanceAction(formData: FormData) {
   let count = 0;
   try {
     const event = await getDb().event.findUnique({ where: { id: eventId }, include: { participants: { where: { status: "ACTIVE" }, select: { id: true } } } });
-    if (!event) throw new Error("Event not found.");
+    if (!event) throw new Error("Termin nicht gefunden.");
     const entries = event.participants.map((participant) => {
       const value = text(formData, `attendance_${participant.id}`);
-      if (!Object.values(AttendanceStatus).includes(value as AttendanceStatus)) throw new Error("Choose a valid attendance status for every roster member.");
+      if (!Object.values(AttendanceStatus).includes(value as AttendanceStatus)) throw new Error("Für jede Person auf der Liste einen gültigen Anwesenheitsstatus wählen.");
       return { participantId: participant.id, status: value as AttendanceStatus };
     });
     count = await recordAttendance(getDb(), eventId, entries, await actor("RECORD_ATTENDANCE"));
@@ -255,7 +255,7 @@ export async function addEventEquipmentAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Equipment item added."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Ausrüstungsgegenstand hinzugefügt."));
 }
 
 export async function updateEventEquipmentPackingAction(formData: FormData) {
@@ -266,7 +266,7 @@ export async function updateEventEquipmentPackingAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Packing count updated."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Packstand aktualisiert."));
 }
 
 export async function removeEventEquipmentAction(formData: FormData) {
@@ -277,7 +277,7 @@ export async function removeEventEquipmentAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Equipment item removed."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Ausrüstungsgegenstand entfernt."));
 }
 
 export async function addEventLinkAction(formData: FormData) {
@@ -288,7 +288,7 @@ export async function addEventLinkAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Event link added."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Link zum Termin hinzugefügt."));
 }
 
 export async function addEventFileAction(formData: FormData) {
@@ -296,7 +296,7 @@ export async function addEventFileAction(formData: FormData) {
   let stored: Awaited<ReturnType<typeof storeEventFile>> | null = null;
   try {
     const file = formData.get("file");
-    if (!(file instanceof File)) throw new Error("Choose a file.");
+    if (!(file instanceof File)) throw new Error("Datei wählen.");
     stored = await storeEventFile(eventId, file);
     await addEventResource(getDb(), { eventId, kind: EventResourceKind.LOCAL_FILE, label: text(formData, "label"), ...stored }, await actor("MANAGE_EVENTS"));
   } catch (error) {
@@ -304,21 +304,21 @@ export async function addEventFileAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Event file stored in managed local storage."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Datei zum Termin lokal gespeichert."));
 }
 
 export async function removeEventResourceAction(formData: FormData) {
   const eventId = text(formData, "eventId");
   try {
     const resource = await getDb().eventResource.findUnique({ where: { id: text(formData, "resourceId") } });
-    if (!resource) throw new Error("Event resource not found.");
+    if (!resource) throw new Error("Ressource zum Termin nicht gefunden.");
     await removeEventResource(getDb(), resource.id, await actor("MANAGE_EVENTS"));
     if (resource.storageKey) await deleteEventFile(resource.storageKey).catch(() => undefined);
   } catch (error) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Event resource removed."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Ressource zum Termin entfernt."));
 }
 
 export async function createVolunteerOpportunityAction(formData: FormData) {
@@ -329,20 +329,20 @@ export async function createVolunteerOpportunityAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Volunteer opportunity created."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Helferaufgabe angelegt."));
 }
 
 export async function setVolunteerOpportunityStatusAction(formData: FormData) {
   const eventId = text(formData, "eventId");
   try {
     const value = text(formData, "status");
-    if (!Object.values(VolunteerOpportunityStatus).includes(value as VolunteerOpportunityStatus)) throw new Error("Choose a valid opportunity status.");
+    if (!Object.values(VolunteerOpportunityStatus).includes(value as VolunteerOpportunityStatus)) throw new Error("Gültigen Status der Helferaufgabe wählen.");
     await setVolunteerOpportunityStatus(getDb(), text(formData, "opportunityId"), value as VolunteerOpportunityStatus, await actor("MANAGE_EVENTS"));
   } catch (error) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Volunteer opportunity updated."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Helferaufgabe aktualisiert."));
 }
 
 export async function addVolunteerSignupAction(formData: FormData) {
@@ -353,7 +353,7 @@ export async function addVolunteerSignupAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Volunteer assignment recorded."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Helfereinsatz erfasst."));
 }
 
 export async function cancelVolunteerSignupAction(formData: FormData) {
@@ -364,7 +364,7 @@ export async function cancelVolunteerSignupAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/events/${eventId}`, "success", "Volunteer assignment canceled."));
+  redirect(withMessage(`/events/${eventId}`, "success", "Helfereinsatz abgesagt."));
 }
 
 export async function createEventReminderAction(formData: FormData) {
@@ -374,7 +374,7 @@ export async function createEventReminderAction(formData: FormData) {
     const eventActor = await actor("MANAGE_EVENTS");
     await requirePermission("MANAGE_COMMUNICATIONS");
     const audienceValue = text(formData, "audience");
-    if (!Object.values(EventReminderAudience).includes(audienceValue as EventReminderAudience)) throw new Error("Choose a reminder audience.");
+    if (!Object.values(EventReminderAudience).includes(audienceValue as EventReminderAudience)) throw new Error("Empfänger der Erinnerung wählen.");
     const audience = audienceValue as EventReminderAudience;
     const scheduledAt = dateTime(formData, "scheduledAt");
     const result = await createEventReminderAnnouncement(getDb(), { eventId, audience, scheduledFor: scheduledAt }, eventActor);
@@ -383,7 +383,7 @@ export async function createEventReminderAction(formData: FormData) {
     redirect(withMessage(`/events/${eventId}`, "error", message(error)));
   }
   revalidatePath(`/events/${eventId}`);
-  redirect(withMessage(`/communications/${announcementId}`, "success", "Event reminder created. Review its audience and delivery state in Email."));
+  redirect(withMessage(`/communications/${announcementId}`, "success", "Erinnerung angelegt. Empfänger und Versand unter E-Mail prüfen."));
 }
 
 export async function createCalendarSubscriptionAction(formData: FormData) {
@@ -402,7 +402,7 @@ export async function createCalendarSubscriptionAction(formData: FormData) {
     redirect(withMessage("/events", "error", message(error)));
   }
   revalidatePath("/events");
-  redirect(withMessage("/events", "success", "Private calendar link created. It is shown once; store it in the approved calendar client."));
+  redirect(withMessage("/events", "success", "Privater Kalenderlink erstellt. Er wird nur einmal angezeigt; bitte in der Kalender-App speichern."));
 }
 
 export async function revokeCalendarSubscriptionAction(formData: FormData) {
@@ -412,5 +412,5 @@ export async function revokeCalendarSubscriptionAction(formData: FormData) {
     redirect(withMessage("/events", "error", message(error)));
   }
   revalidatePath("/events");
-  redirect(withMessage("/events", "success", "Private calendar link revoked."));
+  redirect(withMessage("/events", "success", "Privater Kalenderlink widerrufen."));
 }

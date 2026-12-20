@@ -12,7 +12,7 @@ export function getEventFilesRoot() {
 
 function safeExtension(fileName: string) {
   const extension = extname(fileName).toLowerCase().slice(0, 12);
-  if (BLOCKED_EXTENSIONS.has(extension)) throw new Error("Executable and active web files cannot be attached to events.");
+  if (BLOCKED_EXTENSIONS.has(extension)) throw new Error("Ausführbare und aktive Webdateien können nicht an Termine angehängt werden.");
   return /^[.a-z0-9_-]*$/.test(extension) ? extension : "";
 }
 
@@ -20,13 +20,13 @@ export function resolveEventStorageKey(storageKey: string) {
   const root = getEventFilesRoot();
   const normalized = normalize(storageKey).replace(/^[/\\]+/, "");
   const absolute = resolve(root, normalized);
-  if (!normalized || relative(root, absolute).startsWith("..") || root === absolute) throw new Error("Invalid event file storage key.");
+  if (!normalized || relative(root, absolute).startsWith("..") || root === absolute) throw new Error("Ungültiger Speicherschlüssel der Termindatei.");
   return absolute;
 }
 
 export async function storeEventFile(eventId: string, file: File) {
-  if (!file.name || file.size <= 0) throw new Error("Choose a non-empty file.");
-  if (file.size > MAX_EVENT_FILE_BYTES) throw new Error("Event files cannot exceed 15 MB each.");
+  if (!file.name || file.size <= 0) throw new Error("Eine nicht leere Datei wählen.");
+  if (file.size > MAX_EVENT_FILE_BYTES) throw new Error("Dateien zu Terminen dürfen höchstens 15 MB groß sein.");
   const bytes = Buffer.from(await file.arrayBuffer());
   const storageKey = join(eventId, `${randomUUID()}${safeExtension(file.name)}`);
   const absolute = resolveEventStorageKey(storageKey);

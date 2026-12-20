@@ -1,5 +1,6 @@
-export const DEFAULT_AGREEMENT_TEMPLATE = `The student and guardian acknowledge responsibility for the school-owned property listed below while it is assigned to the student.
+// Musikschule: deutscher Standardtext für den Leihvertrag (in den Einstellungen änderbar).
+export const DEFAULT_AGREEMENT_TEMPLATE = `Die Schülerin bzw. der Schüler und die Erziehungsberechtigten übernehmen die Verantwortung für die unten aufgeführten Leihgegenstände der Musikschule, solange diese verliehen sind.
 
-The property will be handled carefully, stored securely, and returned by the expected date in substantially the same condition, ordinary wear excepted. Missing components, damage, or loss should be reported to the director promptly.
+Die Gegenstände werden sorgfältig behandelt, sicher aufbewahrt und bis zum vereinbarten Datum in im Wesentlichen gleichem Zustand zurückgegeben; normale Abnutzung ist ausgenommen. Fehlende Teile, Schäden oder Verlust werden der Musikschule umgehend gemeldet.
 
-The school retains ownership of the property. This acknowledgment records receipt and responsibility; it does not replace district policy.`;
+Die Gegenstände bleiben Eigentum der Musikschule. Diese Erklärung bestätigt den Empfang und die Verantwortung.`;

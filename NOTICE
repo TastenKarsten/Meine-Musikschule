@@ -14,3 +14,14 @@ https://github.com/libvips/libvips
 Third-party dependencies retain their respective copyright and license
 terms. Package identities and resolved versions are recorded in
 package-lock.json.
+
+----------------------------------------------------------------------
+
+Mobile Musikschule
+Eigene Weiterentwicklung auf Grundlage von Band Office.
+
+Dieses Projekt ist eine veränderte Fassung von Band Office
+(https://github.com/band-office/band-office), lizenziert unter der
+Apache License 2.0. Welche Dateien geändert wurden, steht in
+AENDERUNGEN.md. „Band Office“ und das Band-Office-Logo sind nicht Teil
+dieser Lizenz und werden für die Mobile Musikschule nicht verwendet.

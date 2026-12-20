@@ -11,7 +11,7 @@ export const labelLayouts: Record<AssetLabelLayout, { name: string; detail: stri
 
 export function createAssetLabelSvg(tag: string, format: AssetLabelFormat) {
   const text = tag.trim();
-  if (!text) throw new Error("An asset tag is required to generate a label.");
+  if (!text) throw new Error("Für ein Etikett ist eine Inventarnummer nötig.");
 
   return bwipjs.toSVG(format === "qrcode"
     ? { bcid: "qrcode", text, scale: 3, paddingwidth: 1, paddingheight: 1 }

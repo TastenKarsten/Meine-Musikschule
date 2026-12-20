@@ -21,36 +21,36 @@ function positiveMoney(value: string | number | Prisma.Decimal) {
   try {
     amount = new Prisma.Decimal(value);
   } catch {
-    throw new FinancialInvariantError("Enter a valid monetary amount.");
+    throw new FinancialInvariantError("Gültigen Geldbetrag eingeben.");
   }
-  if (!amount.isFinite() || amount.lte(0)) throw new FinancialInvariantError("Amount must be greater than zero.");
-  if (amount.decimalPlaces() > 2) throw new FinancialInvariantError("Amount cannot have more than two decimal places.");
+  if (!amount.isFinite() || amount.lte(0)) throw new FinancialInvariantError("Der Betrag muss größer als null sein.");
+  if (amount.decimalPlaces() > 2) throw new FinancialInvariantError("Der Betrag darf höchstens zwei Nachkommastellen haben.");
   return amount;
 }
 
 function requireDescription(value: string) {
   const description = value.trim();
-  if (!description) throw new FinancialInvariantError("Description is required.");
+  if (!description) throw new FinancialInvariantError("Beschreibung fehlt.");
   return description;
 }
 
 async function verifyPeriod(tx: TransactionClient, operatingPeriodId: string, programId: string) {
   const period = await tx.operatingPeriod.findUniqueOrThrow({ where: { id: operatingPeriodId } });
-  if (period.programId !== programId) throw new FinancialInvariantError("The financial entry and operating period must belong to one program.");
+  if (period.programId !== programId) throw new FinancialInvariantError("Buchung und Zeitraum müssen zur selben Musikschule gehören.");
 }
 
 async function verifyStudent(tx: TransactionClient, personId: string, programId: string) {
   const person = await tx.person.findUniqueOrThrow({ where: { id: personId }, include: { studentProfile: true } });
-  if (person.programId !== programId || !person.studentProfile) throw new FinancialInvariantError("Financial accounts are available only for students in this program.");
+  if (person.programId !== programId || !person.studentProfile) throw new FinancialInvariantError("Finanzkonten gibt es nur für Schüler dieser Musikschule.");
   return person;
 }
 
 async function verifyGroupContext(tx: TransactionClient, groupId: string | null | undefined, personId: string, programId: string) {
   if (!groupId) return;
   const group = await tx.group.findUniqueOrThrow({ where: { id: groupId } });
-  if (group.programId !== programId) throw new FinancialInvariantError("The financial entry and group must belong to one program.");
+  if (group.programId !== programId) throw new FinancialInvariantError("Buchung und Gruppe müssen zur selben Musikschule gehören.");
   const membership = await tx.groupMembership.findFirst({ where: { groupId, personId, endedAt: null } });
-  if (!membership) throw new FinancialInvariantError("The student is not an active member of that group.");
+  if (!membership) throw new FinancialInvariantError("Der Schüler ist kein aktives Mitglied dieser Gruppe.");
 }
 
 async function appendFinancialAudit(tx: TransactionClient, input: {
@@ -90,7 +90,7 @@ export async function postFinancialEntry(db: DatabaseClient, input: {
   reference?: string | null;
 }, actor: string) {
   if (![FinancialEntryType.CHARGE, FinancialEntryType.PAYMENT, FinancialEntryType.CREDIT].includes(input.type)) {
-    throw new FinancialInvariantError("Reversals can only be created from an existing ledger entry.");
+    throw new FinancialInvariantError("Stornos können nur zu einer vorhandenen Buchung angelegt werden.");
   }
   const enteredAmount = positiveMoney(input.amount);
   const amount = input.type === FinancialEntryType.CHARGE ? enteredAmount : enteredAmount.negated();
@@ -153,8 +153,8 @@ export async function postGroupAssessment(db: DatabaseClient, input: {
         },
       },
     });
-    if (group.programId !== input.programId || !group.active) throw new FinancialInvariantError("Choose an active group in this program.");
-    if (!group.memberships.length) throw new FinancialInvariantError("That group has no active student members to assess.");
+    if (group.programId !== input.programId || !group.active) throw new FinancialInvariantError("Aktive Gruppe aus dieser Musikschule wählen.");
+    if (!group.memberships.length) throw new FinancialInvariantError("Diese Gruppe hat keine aktiven Schüler.");
 
     const batchId = input.id ?? randomUUID();
     const batch = await tx.financialBatch.create({
@@ -204,7 +204,7 @@ export async function postGroupAssessment(db: DatabaseClient, input: {
         action: "POST",
         entityType: "FinancialEntry",
         entityId: entry.id,
-        changeSummary: "Posted charge from group assessment",
+        changeSummary: "Forderung aus Gruppenforderung gebucht",
         changeDiffJson: JSON.stringify({ fields: ["personId", "groupId", "batchId", "type", "amount", "occurredAt", "dueDate", "description"], values: "[redacted]" }),
       })),
     });
@@ -219,8 +219,8 @@ export async function reverseFinancialEntry(db: DatabaseClient, entryId: string,
       where: { id: entryId },
       include: { reversedBy: true },
     });
-    if (original.type === FinancialEntryType.REVERSAL || original.reversalOfId) throw new FinancialInvariantError("A reversal entry cannot be reversed again.");
-    if (original.reversedBy) throw new FinancialInvariantError("This ledger entry has already been reversed.");
+    if (original.type === FinancialEntryType.REVERSAL || original.reversalOfId) throw new FinancialInvariantError("Ein Storno kann nicht erneut storniert werden.");
+    if (original.reversedBy) throw new FinancialInvariantError("Diese Buchung wurde bereits storniert.");
     const reversal = await tx.financialEntry.create({
       data: {
         id: randomUUID(),
@@ -243,7 +243,7 @@ export async function reverseFinancialEntry(db: DatabaseClient, entryId: string,
       action: "REVERSE",
       entityType: "FinancialEntry",
       entityId: reversal.id,
-      summary: "Reversed financial ledger entry",
+      summary: "Buchung storniert",
       fields: ["personId", "operatingPeriodId", "groupId", "type", "amount", "occurredAt", "description", "reference", "reversalOfId"],
     });
     return reversal;

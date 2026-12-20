@@ -41,9 +41,9 @@ function optional(value: string | null | undefined, max = 20_000) {
 }
 
 function ensureDates(startsAt: Date, endsAt?: Date | null) {
-  if (Number.isNaN(startsAt.getTime())) throw new EventInvariantError("Enter a valid event start.");
-  if (endsAt && Number.isNaN(endsAt.getTime())) throw new EventInvariantError("Enter a valid event end.");
-  if (endsAt && endsAt <= startsAt) throw new EventInvariantError("Event end must be after its start.");
+  if (Number.isNaN(startsAt.getTime())) throw new EventInvariantError("Gültigen Terminbeginn eingeben.");
+  if (endsAt && Number.isNaN(endsAt.getTime())) throw new EventInvariantError("Gültiges Terminende eingeben.");
+  if (endsAt && endsAt <= startsAt) throw new EventInvariantError("Das Terminende muss nach dem Beginn liegen.");
 }
 
 function auditFields(fields: string[]) {
@@ -90,7 +90,7 @@ async function createParticipantRecords(tx: TransactionClient, eventId: string, 
 async function activeStudentIdsForGroups(tx: TransactionClient, programId: string, groupIds: string[]) {
   if (!groupIds.length) return [];
   const groups = await tx.group.findMany({ where: { id: { in: groupIds }, programId, active: true }, select: { id: true } });
-  if (groups.length !== new Set(groupIds).size) throw new EventInvariantError("Choose active groups from this program.");
+  if (groups.length !== new Set(groupIds).size) throw new EventInvariantError("Aktive Gruppen aus dieser Musikschule wählen.");
   const people = await tx.person.findMany({
     where: {
       programId,
@@ -123,13 +123,13 @@ export async function createEvent(db: DatabaseClient, input: {
   ensureDates(input.startsAt, input.endsAt);
   return db.$transaction(async (tx) => {
     const period = await tx.operatingPeriod.findUnique({ where: { id: input.operatingPeriodId } });
-    if (!period || period.programId !== input.programId) throw new EventInvariantError("Choose an operating period from this program.");
+    if (!period || period.programId !== input.programId) throw new EventInvariantError("Zeitraum aus dieser Musikschule wählen.");
     let seriesId = input.seriesId || null;
     if (seriesId) {
       const series = await tx.eventSeries.findFirst({ where: { id: seriesId, programId: input.programId, active: true } });
-      if (!series) throw new EventInvariantError("Choose an active event series from this program.");
+      if (!series) throw new EventInvariantError("Aktive Terminserie aus dieser Musikschule wählen.");
     } else if (input.seriesName?.trim()) {
-      const name = required(input.seriesName, "Series name", 120);
+      const name = required(input.seriesName, "Name der Serie", 120);
       const existing = await tx.eventSeries.findUnique({ where: { programId_name: { programId: input.programId, name } } });
       seriesId = existing?.id ?? (await tx.eventSeries.create({ data: { id: randomUUID(), programId: input.programId, name, createdBy: actor } })).id;
     }
@@ -141,7 +141,7 @@ export async function createEvent(db: DatabaseClient, input: {
         programId: input.programId,
         operatingPeriodId: input.operatingPeriodId,
         seriesId,
-        name: required(input.name, "Event name", 160),
+        name: required(input.name, "Name des Termins", 160),
         description: optional(input.description, 2000),
         startsAt: input.startsAt,
         endsAt: input.endsAt ?? null,
@@ -177,15 +177,15 @@ export async function updateEvent(db: DatabaseClient, eventId: string, input: {
   ensureDates(input.startsAt, input.endsAt);
   return db.$transaction(async (tx) => {
     const existing = await tx.event.findUnique({ where: { id: eventId } });
-    if (!existing) throw new EventInvariantError("Event not found.");
+    if (!existing) throw new EventInvariantError("Termin nicht gefunden.");
     if (input.seriesId) {
       const series = await tx.eventSeries.findFirst({ where: { id: input.seriesId, programId: existing.programId, active: true } });
-      if (!series) throw new EventInvariantError("Choose an active event series from this program.");
+      if (!series) throw new EventInvariantError("Aktive Terminserie aus dieser Musikschule wählen.");
     }
     const event = await tx.event.update({
       where: { id: eventId },
       data: {
-        name: required(input.name, "Event name", 160),
+        name: required(input.name, "Name des Termins", 160),
         description: optional(input.description, 2000),
         startsAt: input.startsAt,
         endsAt: input.endsAt ?? null,
@@ -198,7 +198,7 @@ export async function updateEvent(db: DatabaseClient, eventId: string, input: {
         seriesId: input.seriesId || null,
       },
     });
-    await audit(tx, { programId: existing.programId, actor, action: "UPDATE", entityType: "Event", entityId: eventId, summary: "Updated event details", fields: ["name", "description", "startsAt", "endsAt", "location", "visibility", "itinerary", "notes", "rsvpEnabled", "attendanceEnabled", "seriesId"] });
+    await audit(tx, { programId: existing.programId, actor, action: "UPDATE", entityType: "Event", entityId: eventId, summary: "Termin aktualisiert", fields: ["name", "description", "startsAt", "endsAt", "location", "visibility", "itinerary", "notes", "rsvpEnabled", "attendanceEnabled", "seriesId"] });
     return event;
   });
 }
@@ -206,7 +206,7 @@ export async function updateEvent(db: DatabaseClient, eventId: string, input: {
 export async function setEventStatus(db: DatabaseClient, eventId: string, status: EventStatus, actor: string) {
   return db.$transaction(async (tx) => {
     const existing = await tx.event.findUnique({ where: { id: eventId }, include: { _count: { select: { participants: true } } } });
-    if (!existing) throw new EventInvariantError("Event not found.");
+    if (!existing) throw new EventInvariantError("Termin nicht gefunden.");
     const allowedTransitions: Record<EventStatus, EventStatus[]> = {
       [EventStatus.DRAFT]: [EventStatus.PUBLISHED, EventStatus.CANCELED],
       [EventStatus.PUBLISHED]: [EventStatus.COMPLETED, EventStatus.CANCELED],
@@ -225,7 +225,7 @@ export async function setEventStatus(db: DatabaseClient, eventId: string, status
 export async function addEventGroup(db: DatabaseClient, eventId: string, groupId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: eventId } });
-    if (!event) throw new EventInvariantError("Event not found.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
     const personIds = await activeStudentIdsForGroups(tx, event.programId, [groupId]);
     await tx.eventGroup.upsert({
       where: { eventId_groupId: { eventId, groupId } },
@@ -241,16 +241,16 @@ export async function addEventGroup(db: DatabaseClient, eventId: string, groupId
 export async function removeEventGroup(db: DatabaseClient, eventId: string, groupId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: eventId } });
-    if (!event) throw new EventInvariantError("Event not found.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
     await tx.eventGroup.update({ where: { eventId_groupId: { eventId, groupId } }, data: { removedAt: new Date() } });
-    await audit(tx, { programId: event.programId, actor, action: "REMOVE_GROUP", entityType: "Event", entityId: eventId, summary: "Removed group source while preserving the event roster snapshot", fields: ["groupId"] });
+    await audit(tx, { programId: event.programId, actor, action: "REMOVE_GROUP", entityType: "Event", entityId: eventId, summary: "Gruppenquelle entfernt, Teilnehmerliste bleibt erhalten", fields: ["groupId"] });
   });
 }
 
 export async function refreshEventRoster(db: DatabaseClient, eventId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: eventId }, include: { groups: { where: { removedAt: null } } } });
-    if (!event) throw new EventInvariantError("Event not found.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
     const personIds = await activeStudentIdsForGroups(tx, event.programId, event.groups.map((row) => row.groupId));
     const added = await createParticipantRecords(tx, eventId, personIds, actor);
     await audit(tx, { programId: event.programId, actor, action: "REFRESH_ROSTER", entityType: "Event", entityId: eventId, summary: `Added ${added} current group members without removing historical participants`, fields: ["groupMemberships"] });
@@ -261,22 +261,22 @@ export async function refreshEventRoster(db: DatabaseClient, eventId: string, ac
 export async function addEventParticipant(db: DatabaseClient, eventId: string, personId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: eventId } });
-    if (!event) throw new EventInvariantError("Event not found.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
     const person = await tx.person.findFirst({ where: { id: personId, programId: event.programId, status: PersonStatus.ACTIVE } });
-    if (!person) throw new EventInvariantError("Choose an active person from this program.");
+    if (!person) throw new EventInvariantError("Aktive Person aus dieser Musikschule wählen.");
     const added = await createParticipantRecords(tx, eventId, [personId], actor, { restoreRemoved: true });
-    if (!added) throw new EventInvariantError("That person is already on the active event roster.");
-    await audit(tx, { programId: event.programId, actor, action: "ADD_PARTICIPANT", entityType: "Event", entityId: eventId, summary: "Added person to event roster snapshot", fields: ["personId"] });
+    if (!added) throw new EventInvariantError("Die Person steht bereits auf der Teilnehmerliste.");
+    await audit(tx, { programId: event.programId, actor, action: "ADD_PARTICIPANT", entityType: "Event", entityId: eventId, summary: "Person zur Teilnehmerliste des Termins hinzugefügt", fields: ["personId"] });
   });
 }
 
 export async function removeEventParticipant(db: DatabaseClient, participantId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const participant = await tx.eventParticipant.findUnique({ where: { id: participantId }, include: { event: true } });
-    if (!participant) throw new EventInvariantError("Event participant not found.");
+    if (!participant) throw new EventInvariantError("Teilnehmende Person nicht gefunden.");
     if (participant.status === EventParticipantStatus.REMOVED) return participant;
     const updated = await tx.eventParticipant.update({ where: { id: participantId }, data: { status: EventParticipantStatus.REMOVED, removedAt: new Date() } });
-    await audit(tx, { programId: participant.event.programId, actor, action: "REMOVE_PARTICIPANT", entityType: "EventParticipant", entityId: participantId, summary: "Removed person from active event roster while preserving history", fields: ["status", "removedAt"] });
+    await audit(tx, { programId: participant.event.programId, actor, action: "REMOVE_PARTICIPANT", entityType: "EventParticipant", entityId: participantId, summary: "Person von der Teilnehmerliste entfernt, Verlauf bleibt erhalten", fields: ["status", "removedAt"] });
     return updated;
   });
 }
@@ -284,14 +284,14 @@ export async function removeEventParticipant(db: DatabaseClient, participantId: 
 export async function recordEventRsvp(db: DatabaseClient, participantId: string, status: EventRsvpStatus, actor: string) {
   return db.$transaction(async (tx) => {
     const participant = await tx.eventParticipant.findUnique({ where: { id: participantId }, include: { event: true } });
-    if (!participant || participant.status !== EventParticipantStatus.ACTIVE) throw new EventInvariantError("Active event participant not found.");
-    if (!participant.event.rsvpEnabled) throw new EventInvariantError("RSVP tracking is not enabled for this event.");
+    if (!participant || participant.status !== EventParticipantStatus.ACTIVE) throw new EventInvariantError("Aktive Teilnahme am Termin nicht gefunden.");
+    if (!participant.event.rsvpEnabled) throw new EventInvariantError("Rückmeldungen sind für diesen Termin nicht eingeschaltet.");
     const rsvp = await tx.eventRsvp.upsert({
       where: { participantId },
       create: { id: randomUUID(), participantId, status, recordedAt: status === EventRsvpStatus.PENDING ? null : new Date(), recordedBy: status === EventRsvpStatus.PENDING ? null : actor },
       update: { status, recordedAt: status === EventRsvpStatus.PENDING ? null : new Date(), recordedBy: status === EventRsvpStatus.PENDING ? null : actor },
     });
-    await audit(tx, { programId: participant.event.programId, actor, action: "RECORD_RSVP", entityType: "EventRsvp", entityId: rsvp.id, summary: "Recorded event RSVP", fields: ["status", "recordedAt"] });
+    await audit(tx, { programId: participant.event.programId, actor, action: "RECORD_RSVP", entityType: "EventRsvp", entityId: rsvp.id, summary: "Rückmeldung zum Termin erfasst", fields: ["status", "recordedAt"] });
     return rsvp;
   });
 }
@@ -299,10 +299,10 @@ export async function recordEventRsvp(db: DatabaseClient, participantId: string,
 export async function recordAttendance(db: DatabaseClient, eventId: string, entries: Array<{ participantId: string; status: AttendanceStatus }>, actor: string) {
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: eventId }, include: { participants: { where: { status: EventParticipantStatus.ACTIVE }, select: { id: true } } } });
-    if (!event) throw new EventInvariantError("Event not found.");
-    if (!event.attendanceEnabled) throw new EventInvariantError("Attendance tracking is not enabled for this event.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
+    if (!event.attendanceEnabled) throw new EventInvariantError("Für diesen Termin ist keine Anwesenheitserfassung eingeschaltet.");
     const activeIds = new Set(event.participants.map((participant) => participant.id));
-    if (entries.some((entry) => !activeIds.has(entry.participantId))) throw new EventInvariantError("Attendance contains a person outside the active event roster.");
+    if (entries.some((entry) => !activeIds.has(entry.participantId))) throw new EventInvariantError("Die Anwesenheit enthält eine Person, die nicht auf der Teilnehmerliste steht.");
     const now = new Date();
     for (const entry of entries) {
       await tx.attendanceRecord.upsert({
@@ -317,16 +317,16 @@ export async function recordAttendance(db: DatabaseClient, eventId: string, entr
 }
 
 export async function addEventEquipmentItem(db: DatabaseClient, input: { eventId: string; assetId?: string | null; label: string; quantity: number; notes?: string | null }, actor: string) {
-  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 999) throw new EventInvariantError("Equipment quantity must be between 1 and 999.");
+  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 999) throw new EventInvariantError("Die Menge muss zwischen 1 und 999 liegen.");
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: input.eventId } });
-    if (!event) throw new EventInvariantError("Event not found.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
     if (input.assetId) {
       const asset = await tx.asset.findFirst({ where: { id: input.assetId, programId: event.programId } });
-      if (!asset) throw new EventInvariantError("Choose an asset from this program.");
+      if (!asset) throw new EventInvariantError("Gegenstand aus dieser Musikschule wählen.");
     }
-    const item = await tx.eventEquipmentItem.create({ data: { id: randomUUID(), eventId: input.eventId, assetId: input.assetId || null, label: required(input.label, "Equipment item", 200), quantity: input.quantity, notes: optional(input.notes, 1000), createdBy: actor } });
-    await audit(tx, { programId: event.programId, actor, action: "CREATE", entityType: "EventEquipmentItem", entityId: item.id, summary: "Added item to event equipment list", fields: ["assetId", "label", "quantity", "notes"] });
+    const item = await tx.eventEquipmentItem.create({ data: { id: randomUUID(), eventId: input.eventId, assetId: input.assetId || null, label: required(input.label, "Ausrüstungsgegenstand", 200), quantity: input.quantity, notes: optional(input.notes, 1000), createdBy: actor } });
+    await audit(tx, { programId: event.programId, actor, action: "CREATE", entityType: "EventEquipmentItem", entityId: item.id, summary: "Eintrag zur Packliste des Termins hinzugefügt", fields: ["assetId", "label", "quantity", "notes"] });
     return item;
   });
 }
@@ -334,10 +334,10 @@ export async function addEventEquipmentItem(db: DatabaseClient, input: { eventId
 export async function updateEventEquipmentPacking(db: DatabaseClient, itemId: string, packedQuantity: number, actor: string) {
   return db.$transaction(async (tx) => {
     const item = await tx.eventEquipmentItem.findUnique({ where: { id: itemId }, include: { event: true } });
-    if (!item) throw new EventInvariantError("Equipment item not found.");
-    if (!Number.isInteger(packedQuantity) || packedQuantity < 0 || packedQuantity > item.quantity) throw new EventInvariantError("Packed quantity must be between zero and the required quantity.");
+    if (!item) throw new EventInvariantError("Ausrüstungsgegenstand nicht gefunden.");
+    if (!Number.isInteger(packedQuantity) || packedQuantity < 0 || packedQuantity > item.quantity) throw new EventInvariantError("Die gepackte Menge muss zwischen null und der benötigten Menge liegen.");
     const updated = await tx.eventEquipmentItem.update({ where: { id: itemId }, data: { packedQuantity } });
-    await audit(tx, { programId: item.event.programId, actor, action: "UPDATE", entityType: "EventEquipmentItem", entityId: itemId, summary: "Updated event equipment packing count", fields: ["packedQuantity"] });
+    await audit(tx, { programId: item.event.programId, actor, action: "UPDATE", entityType: "EventEquipmentItem", entityId: itemId, summary: "Packstand des Termins aktualisiert", fields: ["packedQuantity"] });
     return updated;
   });
 }
@@ -345,9 +345,9 @@ export async function updateEventEquipmentPacking(db: DatabaseClient, itemId: st
 export async function removeEventEquipmentItem(db: DatabaseClient, itemId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const item = await tx.eventEquipmentItem.findUnique({ where: { id: itemId }, include: { event: true } });
-    if (!item) throw new EventInvariantError("Equipment item not found.");
+    if (!item) throw new EventInvariantError("Ausrüstungsgegenstand nicht gefunden.");
     await tx.eventEquipmentItem.delete({ where: { id: itemId } });
-    await audit(tx, { programId: item.event.programId, actor, action: "DELETE", entityType: "EventEquipmentItem", entityId: itemId, summary: "Removed item from event equipment list" });
+    await audit(tx, { programId: item.event.programId, actor, action: "DELETE", entityType: "EventEquipmentItem", entityId: itemId, summary: "Eintrag von der Packliste entfernt" });
   });
 }
 
@@ -367,14 +367,14 @@ export type EventResourceInput = {
 export async function addEventResource(db: DatabaseClient, input: EventResourceInput, actor: string) {
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: input.eventId } });
-    if (!event) throw new EventInvariantError("Event not found.");
-    if (input.kind === EventResourceKind.LOCAL_FILE && (!input.fileName || !input.storageKey || !input.contentHash || !input.byteSize)) throw new EventInvariantError("Managed file metadata is incomplete.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
+    if (input.kind === EventResourceKind.LOCAL_FILE && (!input.fileName || !input.storageKey || !input.contentHash || !input.byteSize)) throw new EventInvariantError("Die Angaben zur verwalteten Datei sind unvollständig.");
     if (input.kind === EventResourceKind.EXTERNAL_LINK) {
       try {
         const url = new URL(input.externalUrl || "");
         if (url.protocol !== "https:") throw new Error();
       } catch {
-        throw new EventInvariantError("Event links must use a valid HTTPS address.");
+        throw new EventInvariantError("Links zu Terminen müssen mit https:// beginnen.");
       }
     }
     const resource = await tx.eventResource.create({
@@ -382,7 +382,7 @@ export async function addEventResource(db: DatabaseClient, input: EventResourceI
         id: input.id ?? randomUUID(),
         eventId: input.eventId,
         kind: input.kind,
-        label: required(input.label, "Resource label", 160),
+        label: required(input.label, "Bezeichnung der Ressource", 160),
         fileName: input.kind === EventResourceKind.LOCAL_FILE ? input.fileName : null,
         mimeType: input.kind === EventResourceKind.LOCAL_FILE ? input.mimeType : null,
         byteSize: input.kind === EventResourceKind.LOCAL_FILE ? input.byteSize : null,
@@ -392,7 +392,7 @@ export async function addEventResource(db: DatabaseClient, input: EventResourceI
         createdBy: actor,
       },
     });
-    await audit(tx, { programId: event.programId, actor, action: "CREATE", entityType: "EventResource", entityId: resource.id, summary: input.kind === EventResourceKind.LOCAL_FILE ? "Stored managed event file" : "Added external event link", fields: ["kind", "label", "fileName", "mimeType", "byteSize", "storageKey", "contentHash", "externalUrl"] });
+    await audit(tx, { programId: event.programId, actor, action: "CREATE", entityType: "EventResource", entityId: resource.id, summary: input.kind === EventResourceKind.LOCAL_FILE ? "Termindatei gespeichert" : "Externen Link zum Termin hinzugefügt", fields: ["kind", "label", "fileName", "mimeType", "byteSize", "storageKey", "contentHash", "externalUrl"] });
     return resource;
   });
 }
@@ -400,21 +400,21 @@ export async function addEventResource(db: DatabaseClient, input: EventResourceI
 export async function removeEventResource(db: DatabaseClient, resourceId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const resource = await tx.eventResource.findUnique({ where: { id: resourceId }, include: { event: true } });
-    if (!resource) throw new EventInvariantError("Event resource not found.");
+    if (!resource) throw new EventInvariantError("Ressource zum Termin nicht gefunden.");
     const updated = await tx.eventResource.update({ where: { id: resourceId }, data: { status: "REMOVED", removedAt: new Date() } });
-    await audit(tx, { programId: resource.event.programId, actor, action: "REMOVE", entityType: "EventResource", entityId: resourceId, summary: "Removed event resource while retaining metadata history", fields: ["status", "removedAt"] });
+    await audit(tx, { programId: resource.event.programId, actor, action: "REMOVE", entityType: "EventResource", entityId: resourceId, summary: "Ressource zum Termin entfernt, Angaben bleiben im Verlauf", fields: ["status", "removedAt"] });
     return updated;
   });
 }
 
 export async function createVolunteerOpportunity(db: DatabaseClient, input: { eventId: string; title: string; description?: string | null; startsAt?: Date | null; endsAt?: Date | null; capacity: number }, actor: string) {
-  if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > 500) throw new EventInvariantError("Volunteer capacity must be between 1 and 500.");
+  if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > 500) throw new EventInvariantError("Die Zahl der Helferplätze muss zwischen 1 und 500 liegen.");
   if (input.startsAt) ensureDates(input.startsAt, input.endsAt);
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: input.eventId } });
-    if (!event) throw new EventInvariantError("Event not found.");
-    const opportunity = await tx.volunteerOpportunity.create({ data: { id: randomUUID(), eventId: input.eventId, title: required(input.title, "Opportunity title", 160), description: optional(input.description, 2000), startsAt: input.startsAt ?? null, endsAt: input.endsAt ?? null, capacity: input.capacity, createdBy: actor } });
-    await audit(tx, { programId: event.programId, actor, action: "CREATE", entityType: "VolunteerOpportunity", entityId: opportunity.id, summary: "Created bounded volunteer opportunity", fields: ["title", "description", "startsAt", "endsAt", "capacity"] });
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
+    const opportunity = await tx.volunteerOpportunity.create({ data: { id: randomUUID(), eventId: input.eventId, title: required(input.title, "Titel der Helferaufgabe", 160), description: optional(input.description, 2000), startsAt: input.startsAt ?? null, endsAt: input.endsAt ?? null, capacity: input.capacity, createdBy: actor } });
+    await audit(tx, { programId: event.programId, actor, action: "CREATE", entityType: "VolunteerOpportunity", entityId: opportunity.id, summary: "Helferaufgabe angelegt", fields: ["title", "description", "startsAt", "endsAt", "capacity"] });
     return opportunity;
   });
 }
@@ -422,9 +422,9 @@ export async function createVolunteerOpportunity(db: DatabaseClient, input: { ev
 export async function setVolunteerOpportunityStatus(db: DatabaseClient, opportunityId: string, status: VolunteerOpportunityStatus, actor: string) {
   return db.$transaction(async (tx) => {
     const opportunity = await tx.volunteerOpportunity.findUnique({ where: { id: opportunityId }, include: { event: true } });
-    if (!opportunity) throw new EventInvariantError("Volunteer opportunity not found.");
+    if (!opportunity) throw new EventInvariantError("Helferaufgabe nicht gefunden.");
     const updated = await tx.volunteerOpportunity.update({ where: { id: opportunityId }, data: { status } });
-    await audit(tx, { programId: opportunity.event.programId, actor, action: "UPDATE", entityType: "VolunteerOpportunity", entityId: opportunityId, summary: "Updated volunteer opportunity status", fields: ["status"] });
+    await audit(tx, { programId: opportunity.event.programId, actor, action: "UPDATE", entityType: "VolunteerOpportunity", entityId: opportunityId, summary: "Status der Helferaufgabe aktualisiert", fields: ["status"] });
     return updated;
   });
 }
@@ -432,16 +432,16 @@ export async function setVolunteerOpportunityStatus(db: DatabaseClient, opportun
 export async function addVolunteerSignup(db: DatabaseClient, opportunityId: string, personId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const opportunity = await tx.volunteerOpportunity.findUnique({ where: { id: opportunityId }, include: { event: true, signups: { where: { status: VolunteerSignupStatus.CONFIRMED } } } });
-    if (!opportunity || opportunity.status !== VolunteerOpportunityStatus.OPEN) throw new EventInvariantError("Choose an open volunteer opportunity.");
-    if (opportunity.signups.length >= opportunity.capacity) throw new EventInvariantError("This volunteer opportunity is already full.");
+    if (!opportunity || opportunity.status !== VolunteerOpportunityStatus.OPEN) throw new EventInvariantError("Offene Helferaufgabe wählen.");
+    if (opportunity.signups.length >= opportunity.capacity) throw new EventInvariantError("Diese Helferaufgabe ist bereits voll.");
     const person = await tx.person.findFirst({ where: { id: personId, programId: opportunity.event.programId, status: PersonStatus.ACTIVE } });
-    if (!person) throw new EventInvariantError("Choose an active person from this program.");
+    if (!person) throw new EventInvariantError("Aktive Person aus dieser Musikschule wählen.");
     const signup = await tx.volunteerSignup.upsert({
       where: { opportunityId_personId: { opportunityId, personId } },
       create: { id: randomUUID(), opportunityId, personId, createdBy: actor },
       update: { status: VolunteerSignupStatus.CONFIRMED, signedUpAt: new Date(), createdBy: actor },
     });
-    await audit(tx, { programId: opportunity.event.programId, actor, action: "SIGN_UP", entityType: "VolunteerSignup", entityId: signup.id, summary: "Recorded event volunteer assignment", fields: ["opportunityId", "personId", "status"] });
+    await audit(tx, { programId: opportunity.event.programId, actor, action: "SIGN_UP", entityType: "VolunteerSignup", entityId: signup.id, summary: "Helfereinsatz erfasst", fields: ["opportunityId", "personId", "status"] });
     return signup;
   });
 }
@@ -449,9 +449,9 @@ export async function addVolunteerSignup(db: DatabaseClient, opportunityId: stri
 export async function cancelVolunteerSignup(db: DatabaseClient, signupId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const signup = await tx.volunteerSignup.findUnique({ where: { id: signupId }, include: { opportunity: { include: { event: true } } } });
-    if (!signup) throw new EventInvariantError("Volunteer signup not found.");
+    if (!signup) throw new EventInvariantError("Helferanmeldung nicht gefunden.");
     const updated = await tx.volunteerSignup.update({ where: { id: signupId }, data: { status: VolunteerSignupStatus.CANCELED } });
-    await audit(tx, { programId: signup.opportunity.event.programId, actor, action: "CANCEL", entityType: "VolunteerSignup", entityId: signupId, summary: "Canceled event volunteer assignment", fields: ["status"] });
+    await audit(tx, { programId: signup.opportunity.event.programId, actor, action: "CANCEL", entityType: "VolunteerSignup", entityId: signupId, summary: "Helfereinsatz abgesagt", fields: ["status"] });
     return updated;
   });
 }
@@ -459,9 +459,9 @@ export async function cancelVolunteerSignup(db: DatabaseClient, signupId: string
 export async function recordEventReminder(db: DatabaseClient, input: { eventId: string; announcementId: string; audience: EventReminderAudience; scheduledFor?: Date | null }, actor: string) {
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({ where: { id: input.eventId } });
-    if (!event) throw new EventInvariantError("Event not found.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
     const reminder = await tx.eventReminder.create({ data: { id: randomUUID(), eventId: input.eventId, announcementId: input.announcementId, audience: input.audience, scheduledFor: input.scheduledFor ?? null, createdBy: actor } });
-    await audit(tx, { programId: event.programId, actor, action: "CREATE_REMINDER", entityType: "EventReminder", entityId: reminder.id, summary: "Created event email reminder", fields: ["announcementId", "audience", "scheduledFor"] });
+    await audit(tx, { programId: event.programId, actor, action: "CREATE_REMINDER", entityType: "EventReminder", entityId: reminder.id, summary: "E-Mail-Erinnerung zum Termin angelegt", fields: ["announcementId", "audience", "scheduledFor"] });
     return reminder;
   });
 }
@@ -475,11 +475,11 @@ export async function createEventReminderAnnouncement(db: DatabaseClient, input:
         volunteerOpportunities: { include: { signups: { where: { status: VolunteerSignupStatus.CONFIRMED }, select: { personId: true } } } },
       },
     });
-    if (!event) throw new EventInvariantError("Event not found.");
+    if (!event) throw new EventInvariantError("Termin nicht gefunden.");
     const personIds = input.audience === EventReminderAudience.VOLUNTEERS
       ? [...new Set(event.volunteerOpportunities.flatMap((opportunity) => opportunity.signups.map((signup) => signup.personId)))]
       : [...new Set(event.participants.map((participant) => participant.personId))];
-    if (!personIds.length) throw new EventInvariantError("The selected reminder audience is empty.");
+    if (!personIds.length) throw new EventInvariantError("Die gewählte Empfängergruppe für die Erinnerung ist leer.");
     const targets: AudienceTargetInput[] = personIds.map((personId) => ({
       targetType: EmailAudienceTargetType.PERSON,
       recipientKind: input.audience === EventReminderAudience.GUARDIANS ? EmailAudienceRecipientKind.GUARDIANS : EmailAudienceRecipientKind.SELF,
@@ -495,7 +495,7 @@ export async function createEventReminderAnnouncement(db: DatabaseClient, input:
       attachments: [],
     }, actor);
     const reminder = await tx.eventReminder.create({ data: { id: randomUUID(), eventId: event.id, announcementId: announcement.id, audience: input.audience, scheduledFor: input.scheduledFor ?? null, createdBy: actor } });
-    await audit(tx, { programId: event.programId, actor, action: "CREATE_REMINDER", entityType: "EventReminder", entityId: reminder.id, summary: "Created event email reminder and announcement atomically", fields: ["announcementId", "audience", "scheduledFor"] });
+    await audit(tx, { programId: event.programId, actor, action: "CREATE_REMINDER", entityType: "EventReminder", entityId: reminder.id, summary: "E-Mail-Erinnerung und Rundmail zum Termin angelegt", fields: ["announcementId", "audience", "scheduledFor"] });
     return { announcement, reminder };
   });
 }
@@ -507,8 +507,8 @@ function hashCalendarToken(token: string) {
 export async function createCalendarSubscription(db: DatabaseClient, programId: string, name: string, actor: string) {
   const token = randomBytes(32).toString("base64url");
   const subscription = await db.$transaction(async (tx) => {
-    const created = await tx.calendarSubscription.create({ data: { id: randomUUID(), programId, name: required(name, "Calendar name", 120), tokenHash: hashCalendarToken(token), createdBy: actor } });
-    await audit(tx, { programId, actor, action: "CREATE", entityType: "CalendarSubscription", entityId: created.id, summary: "Created private calendar subscription token", fields: ["name", "tokenHash"] });
+    const created = await tx.calendarSubscription.create({ data: { id: randomUUID(), programId, name: required(name, "Name des Kalenders", 120), tokenHash: hashCalendarToken(token), createdBy: actor } });
+    await audit(tx, { programId, actor, action: "CREATE", entityType: "CalendarSubscription", entityId: created.id, summary: "Privaten Kalenderlink angelegt", fields: ["name", "tokenHash"] });
     return created;
   });
   return { subscription, token };
@@ -517,9 +517,9 @@ export async function createCalendarSubscription(db: DatabaseClient, programId: 
 export async function revokeCalendarSubscription(db: DatabaseClient, subscriptionId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const subscription = await tx.calendarSubscription.findUnique({ where: { id: subscriptionId } });
-    if (!subscription) throw new EventInvariantError("Calendar subscription not found.");
+    if (!subscription) throw new EventInvariantError("Kalenderabo nicht gefunden.");
     const revoked = await tx.calendarSubscription.update({ where: { id: subscriptionId }, data: { revokedAt: new Date() } });
-    await audit(tx, { programId: subscription.programId, actor, action: "REVOKE", entityType: "CalendarSubscription", entityId: subscriptionId, summary: "Revoked private calendar subscription token", fields: ["revokedAt"] });
+    await audit(tx, { programId: subscription.programId, actor, action: "REVOKE", entityType: "CalendarSubscription", entityId: subscriptionId, summary: "Privaten Kalenderlink widerrufen", fields: ["revokedAt"] });
     return revoked;
   });
 }

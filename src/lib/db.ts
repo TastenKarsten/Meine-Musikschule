@@ -3,7 +3,7 @@ import { dirname, isAbsolute, resolve } from "node:path";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "@/generated/prisma/client";
 
-const DEFAULT_DATABASE_URL = "file:./data/bandos.db";
+const DEFAULT_DATABASE_URL = "file:./data/musikschule.db";
 
 function ensureDatabaseDirectory(databaseUrl: string) {
   if (!databaseUrl.startsWith("file:")) {
@@ -15,7 +15,7 @@ function ensureDatabaseDirectory(databaseUrl: string) {
 }
 
 export function getDatabaseFilePath(databaseUrl = process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL) {
-  if (!databaseUrl.startsWith("file:")) throw new Error("Band Office backups currently require a SQLite file database.");
+  if (!databaseUrl.startsWith("file:")) throw new Error("Sicherungen benötigen derzeit eine SQLite-Datenbankdatei.");
   const filePath = decodeURIComponent(databaseUrl.slice("file:".length));
   return isAbsolute(filePath) ? filePath : resolve(filePath);
 }

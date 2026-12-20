@@ -1,0 +1,34 @@
+# Änderungen gegenüber Band Office
+
+Dieses Repository ist eine veränderte Fassung von [Band Office](https://github.com/band-office/band-office) (Apache-2.0).
+Nach Abschnitt 4 b der Apache-Lizenz sind geänderte Dateien hier vermerkt. Der unveränderte Stand des Originals liegt im Zweig `upstream-main`.
+
+Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
+
+## Phase 0 – Eigene Identität
+
+- `package.json`: Paketname, Beschreibung, App-Kennung `de.mobile-musikschule.app`, Produktname
+- `desktop/main.mjs`: App-Name, Datenordner `MobileMusikschule`, Fenstertitel
+- `src/app/layout.tsx`: Titel, Sprache `de`, Symbol
+- `src/components/brand-mark.tsx`, `public/brand/musikschule-mark*.svg`: eigenes Logo statt Band-Office-Logo
+- `src/lib/db.ts`, `scripts/deploy-sqlite-migrations.mjs`, `.env.example`: Datenbankdatei `data/musikschule.db`
+- `scripts/audit-release.mjs`: neue App-Kennung
+- `README.md` neu (Deutsch); das Original liegt unter `docs/README.band-office.md`
+- `NOTICE`: Abschnitt zur Mobilen Musikschule ergänzt
+- `start-musikschule.command`, `start-musikschule-wlan.command`, `scripts/musikschule-start.sh`: Startskripte für den Mac
+
+## Phase 1 – Eindeutschung
+
+- `src/lib/format.ts`: Datum, Uhrzeit und Beträge im deutschen Format, Währung Euro
+- Oberflächentexte in `src/app/` und `src/components/` ins Deutsche übersetzt
+- `src/lib/format.ts`: deutsche Bezeichnungen für alle Statuswerte
+- `src/lib/agreement.ts`: deutscher Standardtext für den Leihvertrag
+- `src/musikschule/config.ts` (neu): Schalter für ausgeblendete Bereiche. CutTime-Import und Jahreswechsel sind ausgeblendet, nicht gelöscht
+- `tests/*.test.ts`: Erwartete Meldungen auf Deutsch, README-Prüfung auf `docs/README.band-office.md`
+
+## Zugriff von iPhone und iPad
+
+- `src/app/manifest.ts` (neu), `public/brand/musikschule-*.png`: Web-App-Manifest und Symbole für den Home-Bildschirm
+- `src/app/layout.tsx`: Viewport und Apple-Web-App-Angaben
+- `src/proxy.ts`: Manifest ohne Anmeldung abrufbar
+- `src/lib/auth.ts`: Mit `MUSIKSCHULE_WLAN_HTTP=1` funktioniert die Anmeldung auch über http im Heim-WLAN

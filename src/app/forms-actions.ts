@@ -44,7 +44,7 @@ function integer(formData: FormData, key: string) {
   const value = text(formData, key);
   if (!value) return null;
   const parsed = Number(value);
-  if (!Number.isInteger(parsed)) throw new Error("Enter a whole number of days.");
+  if (!Number.isInteger(parsed)) throw new Error("Ganze Zahl von Tagen eingeben.");
   return parsed;
 }
 
@@ -52,12 +52,12 @@ function date(formData: FormData, key: string) {
   const value = text(formData, key);
   if (!value) return null;
   const parsed = new Date(`${value}T12:00:00`);
-  if (Number.isNaN(parsed.getTime())) throw new Error("Enter a valid date.");
+  if (Number.isNaN(parsed.getTime())) throw new Error("Gültiges Datum eingeben.");
   return parsed;
 }
 
 function message(error: unknown) {
-  return error instanceof Error ? error.message : "The form operation could not be completed.";
+  return error instanceof Error ? error.message : "Der Formularvorgang konnte nicht abgeschlossen werden.";
 }
 
 function withMessage(path: string, kind: "success" | "error", value: string) {
@@ -78,7 +78,7 @@ export async function createFormTemplateAction(formData: FormData) {
     redirect(withMessage("/forms", "error", message(error)));
   }
   revalidatePath("/forms");
-  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Draft form created. Add questions before publishing."));
+  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Formularentwurf angelegt. Vor dem Veröffentlichen Fragen hinzufügen."));
 }
 
 export async function updateDraftFormVersionAction(formData: FormData) {
@@ -89,20 +89,20 @@ export async function updateDraftFormVersionAction(formData: FormData) {
     redirect(withMessage(`/forms/templates/${templateId}`, "error", message(error)));
   }
   revalidatePath("/forms");
-  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Draft form details updated."));
+  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Angaben zum Formularentwurf aktualisiert."));
 }
 
 export async function addFormQuestionAction(formData: FormData) {
   const templateId = text(formData, "templateId");
   try {
     const typeValue = text(formData, "type");
-    if (!Object.values(FormQuestionType).includes(typeValue as FormQuestionType)) throw new Error("Choose a valid question type.");
+    if (!Object.values(FormQuestionType).includes(typeValue as FormQuestionType)) throw new Error("Gültigen Fragetyp wählen.");
     await addFormQuestion(getDb(), { versionId: text(formData, "versionId"), prompt: text(formData, "prompt"), helpText: optional(formData, "helpText"), type: typeValue as FormQuestionType, required: formData.get("required") === "on", options: text(formData, "options").split("\n") }, await actor("MANAGE_FORMS"));
   } catch (error) {
     redirect(withMessage(`/forms/templates/${templateId}`, "error", message(error)));
   }
   revalidatePath(`/forms/templates/${templateId}`);
-  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Question added."));
+  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Frage hinzugefügt."));
 }
 
 export async function removeFormQuestionAction(formData: FormData) {
@@ -110,7 +110,7 @@ export async function removeFormQuestionAction(formData: FormData) {
   try { await removeFormQuestion(getDb(), text(formData, "questionId"), await actor("MANAGE_FORMS")); }
   catch (error) { redirect(withMessage(`/forms/templates/${templateId}`, "error", message(error))); }
   revalidatePath(`/forms/templates/${templateId}`);
-  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Question removed."));
+  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Frage entfernt."));
 }
 
 export async function moveFormQuestionAction(formData: FormData) {
@@ -126,7 +126,7 @@ export async function publishFormVersionAction(formData: FormData) {
   try { await publishFormVersion(getDb(), text(formData, "versionId"), await actor("MANAGE_FORMS")); }
   catch (error) { redirect(withMessage(`/forms/templates/${templateId}`, "error", message(error))); }
   revalidatePath("/forms");
-  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Form version published and locked for use."));
+  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Formularversion veröffentlicht und gesperrt."));
 }
 
 export async function createFormRevisionAction(formData: FormData) {
@@ -134,16 +134,16 @@ export async function createFormRevisionAction(formData: FormData) {
   try { await createFormRevision(getDb(), templateId, await actor("MANAGE_FORMS")); }
   catch (error) { redirect(withMessage(`/forms/templates/${templateId}`, "error", message(error))); }
   revalidatePath(`/forms/templates/${templateId}`);
-  redirect(withMessage(`/forms/templates/${templateId}`, "success", "New draft revision created from the latest version."));
+  redirect(withMessage(`/forms/templates/${templateId}`, "success", "Neue Überarbeitung aus der aktuellen Version angelegt."));
 }
 
 async function audienceSummary(type: FormAudienceType, value: string | null) {
-  if (type === FormAudienceType.ACTIVE_STUDENTS) return "All active students";
+  if (type === FormAudienceType.ACTIVE_STUDENTS) return "Alle aktiven Schüler";
   if (type === FormAudienceType.GRADE) return `Grade ${value}`;
   const db = getDb();
-  if (type === FormAudienceType.GROUP) return (await db.group.findUnique({ where: { id: value ?? "" }, select: { name: true } }))?.name ?? "Selected group";
+  if (type === FormAudienceType.GROUP) return (await db.group.findUnique({ where: { id: value ?? "" }, select: { name: true } }))?.name ?? "Gewählte Gruppe";
   const person = await db.person.findUnique({ where: { id: value ?? "" }, select: { firstName: true, lastName: true } });
-  return person ? `${person.firstName} ${person.lastName}`.trim() : "Selected student";
+  return person ? `${person.firstName} ${person.lastName}`.trim() : "Gewählter Schüler";
 }
 
 export async function createFormCampaignAction(formData: FormData) {
@@ -153,8 +153,8 @@ export async function createFormCampaignAction(formData: FormData) {
     const { program, operatingPeriod } = await getProgramContext(getDb());
     const audienceTypeValue = text(formData, "audienceType");
     const recipientModeValue = text(formData, "recipientMode");
-    if (!Object.values(FormAudienceType).includes(audienceTypeValue as FormAudienceType)) throw new Error("Choose a valid audience.");
-    if (!Object.values(FormRecipientMode).includes(recipientModeValue as FormRecipientMode)) throw new Error("Choose students, guardians, or both.");
+    if (!Object.values(FormAudienceType).includes(audienceTypeValue as FormAudienceType)) throw new Error("Gültige Empfänger wählen.");
+    if (!Object.values(FormRecipientMode).includes(recipientModeValue as FormRecipientMode)) throw new Error("Schüler, Erziehungsberechtigte oder beide wählen.");
     const audienceType = audienceTypeValue as FormAudienceType;
     const audienceValue = audienceType === FormAudienceType.GROUP ? optional(formData, "groupId") : audienceType === FormAudienceType.GRADE ? optional(formData, "grade") : audienceType === FormAudienceType.PERSON ? optional(formData, "personId") : null;
     const result = await createFormCampaign(getDb(), { programId: program.id, operatingPeriodId: operatingPeriod.id, templateVersionId: text(formData, "versionId"), name: text(formData, "name"), dueAt: date(formData, "dueAt"), audienceType, audienceValue, audienceSummary: await audienceSummary(audienceType, audienceValue), recipientMode: recipientModeValue as FormRecipientMode }, await actor("MANAGE_FORMS"));
@@ -163,7 +163,7 @@ export async function createFormCampaignAction(formData: FormData) {
     redirect(withMessage(`/forms/templates/${templateId}`, "error", message(error)));
   }
   revalidatePath("/forms");
-  redirect(withMessage(`/forms/campaigns/${campaignId}`, "success", "Recipient requests created from the current People and Groups records."));
+  redirect(withMessage(`/forms/campaigns/${campaignId}`, "success", "Anfragen aus den aktuellen Personen und Gruppen erstellt."));
 }
 
 export async function saveFormResponseAction(formData: FormData) {
@@ -172,7 +172,7 @@ export async function saveFormResponseAction(formData: FormData) {
   const stored: FormUploadInput[] = [];
   try {
     const request = await getDb().formRequest.findUnique({ where: { id: requestId }, include: { campaign: { include: { templateVersion: { include: { questions: true } } } } } });
-    if (!request) throw new Error("Form request not found.");
+    if (!request) throw new Error("Formularanfrage nicht gefunden.");
     const answers: FormAnswerInput[] = [];
     for (const question of request.campaign.templateVersion.questions) {
       const name = `q_${question.id}`;
@@ -191,7 +191,7 @@ export async function saveFormResponseAction(formData: FormData) {
     redirect(withMessage(`/forms/requests/${requestId}`, "error", message(error)));
   }
   revalidatePath(`/forms/campaigns/${campaignId}`);
-  redirect(withMessage(`/forms/campaigns/${campaignId}`, "success", text(formData, "intent") === "draft" ? "Response draft saved." : "Response marked complete."));
+  redirect(withMessage(`/forms/campaigns/${campaignId}`, "success", text(formData, "intent") === "draft" ? "Antwortentwurf gespeichert." : "Antwort als erledigt markiert."));
 }
 
 export async function waiveFormRequestAction(formData: FormData) {
@@ -199,7 +199,7 @@ export async function waiveFormRequestAction(formData: FormData) {
   try { await waiveFormRequest(getDb(), text(formData, "requestId"), await actor("MANAGE_FORMS")); }
   catch (error) { redirect(withMessage(`/forms/campaigns/${campaignId}`, "error", message(error))); }
   revalidatePath(`/forms/campaigns/${campaignId}`);
-  redirect(withMessage(`/forms/campaigns/${campaignId}`, "success", "Request waived; the recipient remains in campaign history."));
+  redirect(withMessage(`/forms/campaigns/${campaignId}`, "success", "Anfrage erlassen; der Empfänger bleibt im Verlauf."));
 }
 
 export async function createFormReminderAction(formData: FormData) {
@@ -209,7 +209,7 @@ export async function createFormReminderAction(formData: FormData) {
     const formActor = await actor("MANAGE_FORMS");
     await requirePermission("MANAGE_COMMUNICATIONS");
     const campaign = await getDb().formCampaign.findUnique({ where: { id: campaignId }, include: { requests: { where: { status: { in: ["OUTSTANDING", "IN_PROGRESS"] } }, include: { recipientPerson: true } }, templateVersion: true } });
-    if (!campaign || !campaign.requests.length) throw new Error("This campaign has no outstanding recipients.");
+    if (!campaign || !campaign.requests.length) throw new Error("Diese Aktion hat keine offenen Empfänger.");
     const uniquePeople = [...new Set(campaign.requests.map((request) => request.recipientPersonId))];
     const announcement = await createAnnouncement(getDb(), { programId: campaign.programId, operatingPeriodId: campaign.operatingPeriodId, subject: `Reminder: ${campaign.name}`, body: `This is a reminder that ${campaign.templateVersion.title} is still outstanding${campaign.dueAt ? ` and is due ${campaign.dueAt.toLocaleDateString()}` : ""}. Please return the requested information to the program staff.`, targets: uniquePeople.map((personId) => ({ targetType: EmailAudienceTargetType.PERSON, recipientKind: EmailAudienceRecipientKind.SELF, personId })), attachments: [] }, formActor);
     announcementId = announcement.id;
@@ -218,7 +218,7 @@ export async function createFormReminderAction(formData: FormData) {
     redirect(withMessage(`/forms/campaigns/${campaignId}`, "error", message(error)));
   }
   revalidatePath(`/forms/campaigns/${campaignId}`);
-  redirect(withMessage(`/communications/${announcementId}`, "success", "Form reminder draft created. Review recipients and release it from Email."));
+  redirect(withMessage(`/communications/${announcementId}`, "success", "Erinnerungsentwurf angelegt. Empfänger prüfen und unter E-Mail freigeben."));
 }
 
 export async function purgeExpiredFormResponsesAction(formData: FormData) {

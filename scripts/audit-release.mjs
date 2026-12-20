@@ -78,7 +78,7 @@ if (/@import\s+(?:url\()?\s*["']?(?:https?:)?\/\//i.test(css) || /url\(\s*["']?(
 evidence.push({ claim: "Styles and fonts are local", detail: "No external CSS imports or asset URLs" });
 
 const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
-if (packageJson.build?.appId !== "org.bandoffice.desktop") findings.push(`Unexpected Desktop application identifier: ${packageJson.build?.appId ?? "missing"}`);
+if (packageJson.build?.appId !== "de.mobile-musikschule.app") findings.push(`Unexpected Desktop application identifier: ${packageJson.build?.appId ?? "missing"}`);
 evidence.push({ claim: "Desktop application identity uses Band Office naming", detail: packageJson.build?.appId ?? "missing" });
 
 const nextConfig = await readFile(path.join(root, "next.config.ts"), "utf8");

@@ -41,10 +41,10 @@ export default async function EventAttendancePage({ params, searchParams }: { pa
   return (
     <main className="content attendance-page">
       <Link className="back-link no-print" href={`/events/${event.id}`}><ArrowLeft size={16} />{event.name}</Link>
-      <PageHeader eyebrow={formatDateTime(event.startsAt)} title="Attendance" description={`${event.name} · ${event.location || "Location not set"}`} icon={ClipboardCheck} actions={<PrintButton />} />
+      <PageHeader eyebrow={formatDateTime(event.startsAt)} title="Anwesenheit" description={`${event.name} · ${event.location || "Ort fehlt"}`} icon={ClipboardCheck} actions={<PrintButton />} />
       <FlashMessage {...query} />
       <AttendanceWorkspace eventId={event.id} rows={rows} />
-      <p className="privacy-copy report-warning no-print">Attendance stores present, absent, late, excused, or not recorded. Explanations belong in approved school systems.</p>
+      <p className="privacy-copy report-warning no-print">Gespeichert wird nur anwesend, abwesend, verspätet, entschuldigt oder nicht erfasst. Begründungen gehören nicht hierher.</p>
     </main>
   );
 }

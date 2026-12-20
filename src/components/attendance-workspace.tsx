@@ -8,11 +8,11 @@ type AttendanceValue = "NOT_RECORDED" | "PRESENT" | "ABSENT" | "LATE" | "EXCUSED
 type AttendanceRow = { participantId: string; name: string; grade: number | null; groups: string; status: AttendanceValue };
 
 const statuses: Array<{ value: AttendanceValue; label: string }> = [
-  { value: "PRESENT", label: "Present" },
-  { value: "LATE", label: "Late" },
-  { value: "ABSENT", label: "Absent" },
-  { value: "EXCUSED", label: "Excused" },
-  { value: "NOT_RECORDED", label: "Not recorded" },
+  { value: "PRESENT", label: "Anwesend" },
+  { value: "LATE", label: "Verspätet" },
+  { value: "ABSENT", label: "Abwesend" },
+  { value: "EXCUSED", label: "Entschuldigt" },
+  { value: "NOT_RECORDED", label: "Nicht erfasst" },
 ];
 
 export function AttendanceWorkspace({ eventId, rows }: { eventId: string; rows: AttendanceRow[] }) {
@@ -32,18 +32,18 @@ export function AttendanceWorkspace({ eventId, rows }: { eventId: string; rows: 
     <form action={recordAttendanceAction} className="attendance-workspace">
       <input type="hidden" name="eventId" value={eventId} />
       <div className="attendance-toolbar no-print">
-        <label className="search-box"><Search size={16} /><span className="sr-only">Filter roster</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter roster" /></label>
+        <label className="search-box"><Search size={16} /><span className="sr-only">Liste filtern</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Liste filtern" /></label>
         <div className="attendance-bulk-actions">
-          <button className="button secondary" type="button" onClick={() => setAll("PRESENT")}><CheckCheck size={16} />Mark all present</button>
-          <button className="icon-button" type="button" onClick={() => setAll("NOT_RECORDED")} aria-label="Reset attendance" title="Reset attendance"><RotateCcw size={17} /></button>
+          <button className="button secondary" type="button" onClick={() => setAll("PRESENT")}><CheckCheck size={16} />Alle anwesend</button>
+          <button className="icon-button" type="button" onClick={() => setAll("NOT_RECORDED")} aria-label="Anwesenheit zurücksetzen" title="Anwesenheit zurücksetzen"><RotateCcw size={17} /></button>
         </div>
       </div>
       <div className="attendance-summary">{counts.map((item) => <span key={item.value} className={`attendance-count ${item.value.toLowerCase()}`}><strong>{item.count}</strong>{item.label}</span>)}</div>
       <div className="attendance-list">
         {visibleRows.map((row) => (
           <section className="attendance-row" key={row.participantId}>
-            <div className="attendance-person"><strong>{row.name}</strong><span>{row.grade ? `Grade ${row.grade}` : "Program contact"}{row.groups ? ` · ${row.groups}` : ""}</span></div>
-            <div className="attendance-options" role="radiogroup" aria-label={`Attendance for ${row.name}`}>
+            <div className="attendance-person"><strong>{row.name}</strong><span>{row.grade ? `Grade ${row.grade}` : "Kontakt der Musikschule"}{row.groups ? ` · ${row.groups}` : ""}</span></div>
+            <div className="attendance-options" role="radiogroup" aria-label={`Anwesenheit von ${row.name}`}>
               {statuses.map((status) => (
                 <label key={status.value} className={values[row.participantId] === status.value ? `selected ${status.value.toLowerCase()}` : ""}>
                   <input
@@ -59,9 +59,9 @@ export function AttendanceWorkspace({ eventId, rows }: { eventId: string; rows: 
             </div>
           </section>
         ))}
-        {!visibleRows.length ? <p className="panel-empty">No roster members match this filter.</p> : null}
+        {!visibleRows.length ? <p className="panel-empty">Niemand auf der Liste passt zu diesem Filter.</p> : null}
       </div>
-      <div className="attendance-save no-print"><button className="button primary" type="submit"><Save size={16} />Save attendance</button></div>
+      <div className="attendance-save no-print"><button className="button primary" type="submit"><Save size={16} />Anwesenheit speichern</button></div>
     </form>
   );
 }

@@ -845,7 +845,7 @@ describe.sequential("audited inventory data access", () => {
       operatingPeriodId: CURRENT_PERIOD_ID,
       checkedOutAt: REPORT_AS_OF,
       conditionOut: AssetCondition.GOOD,
-    }, "test-director")).rejects.toThrow(/not an active member of that group/);
+    }, "test-director")).rejects.toThrow(/kein aktives Mitglied dieser Gruppe/);
 
     await deleteAssignment(db, assignment.id, "test-director");
     await deleteAsset(db, asset.id, "test-director");
@@ -1023,7 +1023,7 @@ describe.sequential("audited inventory data access", () => {
 
   it("does not delete an asset with assignment history", async () => {
     const asset = await db.asset.findFirstOrThrow({ where: { programId: RIDGELINE_PROGRAM_ID, assignments: { some: {} } } });
-    await expect(deleteAsset(db, asset.id, "test-director")).rejects.toThrow(/cannot be deleted/);
+    await expect(deleteAsset(db, asset.id, "test-director")).rejects.toThrow(/können nicht gelöscht werden/);
     expect(await db.asset.findUnique({ where: { id: asset.id } })).not.toBeNull();
   });
 

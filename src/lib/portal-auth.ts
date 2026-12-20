@@ -113,7 +113,7 @@ export async function setPortalAccountEnabled(db: DatabaseClient, portalUserId: 
         action: enabled ? "ENABLE" : "DISABLE",
         entityType: "PortalUser",
         entityId: portalUserId,
-        changeSummary: `${enabled ? "Enabled" : "Disabled"} student or guardian portal access`,
+        changeSummary: `${enabled ? "Enabled" : "Deaktiviert"} student or guardian portal access`,
         changeDiffJson: JSON.stringify({ fields: ["status"], values: "[redacted]" }),
       },
     });
@@ -193,7 +193,7 @@ export async function resetPortalPassword(
   if (!validEmail(emailNormalized) || !/^\d{8}$/.test(input.code)) {
     throw new PortalAuthError("The code is invalid or expired.");
   }
-  if (input.password.length < 12) throw new PortalAuthError("Password must be at least 12 characters.");
+  if (input.password.length < 12) throw new PortalAuthError("Das Passwort muss mindestens 12 Zeichen haben.");
   const user = await db.portalUser.findFirst({
     where: {
       emailNormalized,

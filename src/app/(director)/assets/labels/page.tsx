@@ -8,7 +8,7 @@ import { assetName, titleCase } from "@/lib/format";
 import { getProgram } from "@/lib/program-context";
 import { redirect } from "next/navigation";
 
-export const metadata = { title: "Print asset labels" };
+export const metadata = { title: "Inventaretiketten drucken" };
 
 export default async function AssetLabelsPage({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
   const [{ asset: initialAssetId }, program, user] = await Promise.all([searchParams, getProgram(getDb()), requireUser()]);
@@ -21,8 +21,8 @@ export default async function AssetLabelsPage({ searchParams }: { searchParams: 
   const labelAssets = assets.map((asset) => ({ id: asset.id, tag: asset.schoolAssetTag!, name: assetName(asset), category: titleCase(asset.category), status: titleCase(asset.status), location: asset.location }));
 
   return <main className="content label-page">
-    <Link className="back-link no-print" href="/assets"><ArrowLeft size={16} />Assets</Link>
-    <PageHeader eyebrow="Inventory" title="Print asset labels" description={`${labelAssets.length} tagged assets available`} icon={Tags} />
+    <Link className="back-link no-print" href="/assets"><ArrowLeft size={16} />Inventar</Link>
+    <PageHeader eyebrow="Inventar" title="Inventaretiketten drucken" description={`${labelAssets.length} Gegenstände mit Inventarnummer`} icon={Tags} />
     <AssetLabelWorkspace assets={labelAssets} initialAssetId={initialAssetId} />
   </main>;
 }

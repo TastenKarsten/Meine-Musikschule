@@ -90,7 +90,7 @@ async function syncAssetStatus(tx: TransactionClient, assetId: string, actor: st
       action: "UPDATE",
       entityType: "Asset",
       entityId: assetId,
-      summary: "Synchronized asset lifecycle status",
+      summary: "Abgeglichener Status des Gegenstands",
       fields: ["status"],
     });
   }
@@ -107,7 +107,7 @@ export async function createProgram(db: DatabaseClient, input: { id?: string; na
       action: "CREATE",
       entityType: "Program",
       entityId: program.id,
-      summary: "Created program record",
+      summary: "Musikschule angelegt",
       fields: ["name"],
     });
     return program;
@@ -123,7 +123,7 @@ export async function updateProgram(db: DatabaseClient, id: string, name: string
       action: "UPDATE",
       entityType: "Program",
       entityId: id,
-      summary: "Updated program record",
+      summary: "Musikschule aktualisiert",
       fields: ["name"],
     });
     return program;
@@ -144,7 +144,7 @@ export async function updateProgramSettings(
       action: "UPDATE",
       entityType: "Program",
       entityId: id,
-      summary: "Updated program settings",
+      summary: "Einstellungen aktualisiert",
       fields: Object.keys(data),
     });
     return program;
@@ -185,15 +185,15 @@ export async function createPerson(db: DatabaseClient, input: PersonCreateInput,
       },
     });
     const classifications = [...new Set(input.classifications)];
-    if (!classifications.length) throw new InventoryInvariantError("Select at least one person classification.");
+    if (!classifications.length) throw new InventoryInvariantError("Mindestens eine Zuordnung wählen.");
     await tx.personClassification.createMany({ data: classifications.map((classification) => ({ personId: id, classification })) });
     if (classifications.includes(PersonClassificationType.STUDENT)) {
-      if (!input.student || !Number.isInteger(input.student.grade)) throw new InventoryInvariantError("Students require a grade.");
+      if (!input.student || !Number.isInteger(input.student.grade)) throw new InventoryInvariantError("Schüler benötigen eine Klassenstufe.");
       await tx.studentProfile.create({ data: { personId: id, programId: input.programId, ...input.student } });
     }
     for (const groupId of [...new Set(input.groupIds ?? [])]) {
       const group = await tx.group.findUniqueOrThrow({ where: { id: groupId } });
-      if (group.programId !== input.programId) throw new InventoryInvariantError("People and groups must belong to one program.");
+      if (group.programId !== input.programId) throw new InventoryInvariantError("Personen und Gruppen müssen zur selben Musikschule gehören.");
       await tx.groupMembership.create({ data: { id: randomUUID(), personId: id, groupId } });
     }
     await appendAudit(tx, {
@@ -202,7 +202,7 @@ export async function createPerson(db: DatabaseClient, input: PersonCreateInput,
       action: "CREATE",
       entityType: "Person",
       entityId: person.id,
-      summary: "Created person record",
+      summary: "Person angelegt",
       fields: ["firstName", "lastName", "email", "phone", "status", "notes", "classifications", "student", "groupIds"],
     });
     return person;
@@ -246,7 +246,7 @@ export async function updatePerson(db: DatabaseClient, id: string, data: PersonU
       action: "UPDATE",
       entityType: "Person",
       entityId: id,
-      summary: "Updated person record",
+      summary: "Personendaten aktualisiert",
       fields: Object.keys(data),
     });
     return person;
@@ -263,7 +263,7 @@ export async function deletePerson(db: DatabaseClient, id: string, actor: string
       action: "DELETE",
       entityType: "Person",
       entityId: id,
-      summary: "Deleted unreferenced person record",
+      summary: "Unbenutzte Person gelöscht",
     });
     return person;
   });
@@ -277,16 +277,16 @@ export async function addPersonClassification(db: DatabaseClient, personId: stri
       update: {},
       create: { personId, classification },
     });
-    await appendAudit(tx, { programId: person.programId, actor, action: "UPDATE", entityType: "Person", entityId: personId, summary: "Added person classification", fields: ["classifications"] });
+    await appendAudit(tx, { programId: person.programId, actor, action: "UPDATE", entityType: "Person", entityId: personId, summary: "Personenzuordnung hinzugefügt", fields: ["classifications"] });
     return record;
   });
 }
 
 export async function createGroup(db: DatabaseClient, input: { id?: string; programId: string; name: string; kind: GroupKind; description?: string | null }, actor: string) {
   return db.$transaction(async (tx) => {
-    if (!input.name.trim()) throw new InventoryInvariantError("Group name is required.");
+    if (!input.name.trim()) throw new InventoryInvariantError("Gruppenname fehlt.");
     const group = await tx.group.create({ data: { ...input, id: input.id ?? randomUUID(), name: input.name.trim() } });
-    await appendAudit(tx, { programId: input.programId, actor, action: "CREATE", entityType: "Group", entityId: group.id, summary: "Created group", fields: ["name", "kind", "description"] });
+    await appendAudit(tx, { programId: input.programId, actor, action: "CREATE", entityType: "Group", entityId: group.id, summary: "Gruppe angelegt", fields: ["name", "kind", "description"] });
     return group;
   });
 }
@@ -295,7 +295,7 @@ export async function updateGroup(db: DatabaseClient, id: string, data: { name?:
   return db.$transaction(async (tx) => {
     const existing = await tx.group.findUniqueOrThrow({ where: { id } });
     const group = await tx.group.update({ where: { id }, data });
-    await appendAudit(tx, { programId: existing.programId, actor, action: "UPDATE", entityType: "Group", entityId: id, summary: "Updated group", fields: Object.keys(data) });
+    await appendAudit(tx, { programId: existing.programId, actor, action: "UPDATE", entityType: "Group", entityId: id, summary: "Gruppe aktualisiert", fields: Object.keys(data) });
     return group;
   });
 }
@@ -303,13 +303,13 @@ export async function updateGroup(db: DatabaseClient, id: string, data: { name?:
 export async function addGroupMembership(db: DatabaseClient, input: { groupId: string; personId: string; roleLabel?: string | null }, actor: string) {
   return db.$transaction(async (tx) => {
     const [group, person] = await Promise.all([tx.group.findUniqueOrThrow({ where: { id: input.groupId } }), tx.person.findUniqueOrThrow({ where: { id: input.personId } })]);
-    if (group.programId !== person.programId) throw new InventoryInvariantError("People and groups must belong to one program.");
+    if (group.programId !== person.programId) throw new InventoryInvariantError("Personen und Gruppen müssen zur selben Musikschule gehören.");
     const membership = await tx.groupMembership.upsert({
       where: { groupId_personId: { groupId: input.groupId, personId: input.personId } },
       update: { endedAt: null, roleLabel: input.roleLabel },
       create: { id: randomUUID(), ...input },
     });
-    await appendAudit(tx, { programId: group.programId, actor, action: "UPDATE", entityType: "Group", entityId: group.id, summary: "Added person to group", fields: ["memberships"] });
+    await appendAudit(tx, { programId: group.programId, actor, action: "UPDATE", entityType: "Group", entityId: group.id, summary: "Person zur Gruppe hinzugefügt", fields: ["memberships"] });
     return membership;
   });
 }
@@ -318,23 +318,23 @@ export async function endGroupMembership(db: DatabaseClient, id: string, actor: 
   return db.$transaction(async (tx) => {
     const existing = await tx.groupMembership.findUniqueOrThrow({ where: { id }, include: { group: true } });
     const membership = await tx.groupMembership.update({ where: { id }, data: { endedAt: new Date() } });
-    await appendAudit(tx, { programId: existing.group.programId, actor, action: "UPDATE", entityType: "Group", entityId: existing.groupId, summary: "Ended group membership", fields: ["memberships"] });
+    await appendAudit(tx, { programId: existing.group.programId, actor, action: "UPDATE", entityType: "Group", entityId: existing.groupId, summary: "Gruppenmitgliedschaft beendet", fields: ["memberships"] });
     return membership;
   });
 }
 
 export async function linkGuardianStudent(db: DatabaseClient, input: { guardianId: string; studentId: string; relationshipLabel?: string | null; primaryContact?: boolean; receivesCommunication?: boolean }, actor: string) {
   return db.$transaction(async (tx) => {
-    if (input.guardianId === input.studentId) throw new InventoryInvariantError("A person cannot be their own guardian.");
+    if (input.guardianId === input.studentId) throw new InventoryInvariantError("Eine Person kann nicht ihr eigener Erziehungsberechtigter sein.");
     const [guardian, student] = await Promise.all([tx.person.findUniqueOrThrow({ where: { id: input.guardianId } }), tx.person.findUniqueOrThrow({ where: { id: input.studentId }, include: { studentProfile: true } })]);
-    if (guardian.programId !== student.programId || !student.studentProfile) throw new InventoryInvariantError("Guardian and student must belong to one program, and the student must have a student profile.");
+    if (guardian.programId !== student.programId || !student.studentProfile) throw new InventoryInvariantError("Erziehungsberechtigte und Schüler müssen zur selben Musikschule gehören, der Schüler braucht ein Schülerprofil.");
     await tx.personClassification.upsert({ where: { personId_classification: { personId: guardian.id, classification: PersonClassificationType.GUARDIAN } }, update: {}, create: { personId: guardian.id, classification: PersonClassificationType.GUARDIAN } });
     const link = await tx.guardianStudent.upsert({
       where: { guardianId_studentId: { guardianId: guardian.id, studentId: student.id } },
       update: { relationshipLabel: input.relationshipLabel, primaryContact: input.primaryContact ?? false, receivesCommunication: input.receivesCommunication ?? true },
       create: { id: randomUUID(), ...input },
     });
-    await appendAudit(tx, { programId: student.programId, actor, action: "UPDATE", entityType: "Person", entityId: student.id, summary: "Linked guardian and student", fields: ["guardianLinks"] });
+    await appendAudit(tx, { programId: student.programId, actor, action: "UPDATE", entityType: "Person", entityId: student.id, summary: "Erziehungsberechtigte und Schüler verknüpft", fields: ["guardianLinks"] });
     return link;
   });
 }
@@ -354,11 +354,11 @@ export async function createGuardianAndLinkStudent(db: DatabaseClient, input: {
     const lastName = input.lastName.trim();
     const email = input.email?.trim() || null;
     const phone = input.phone?.trim() || null;
-    if (!firstName || !lastName) throw new InventoryInvariantError("Guardian first and last name are required.");
-    if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) throw new InventoryInvariantError("Enter a valid guardian email address.");
+    if (!firstName || !lastName) throw new InventoryInvariantError("Vor- und Nachname der Erziehungsberechtigten sind Pflicht.");
+    if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) throw new InventoryInvariantError("Gültige E-Mail-Adresse der Erziehungsberechtigten eingeben.");
 
     const student = await tx.person.findUniqueOrThrow({ where: { id: input.studentId }, include: { studentProfile: true } });
-    if (!student.studentProfile) throw new InventoryInvariantError("Guardian relationships can be created only for students.");
+    if (!student.studentProfile) throw new InventoryInvariantError("Erziehungsberechtigte können nur mit Schülern verknüpft werden.");
 
     if (email) {
       const normalizedEmail = email.toLowerCase();
@@ -399,7 +399,7 @@ export async function createGuardianAndLinkStudent(db: DatabaseClient, input: {
       action: "CREATE",
       entityType: "Person",
       entityId: guardian.id,
-      summary: "Created guardian from student relationship",
+      summary: "Erziehungsberechtigte aus Schülerbeziehung angelegt",
       fields: ["firstName", "lastName", "email", "phone", "classifications"],
     });
     await appendAudit(tx, {
@@ -408,7 +408,7 @@ export async function createGuardianAndLinkStudent(db: DatabaseClient, input: {
       action: "UPDATE",
       entityType: "Person",
       entityId: student.id,
-      summary: "Linked newly created guardian and student",
+      summary: "Neu angelegte Erziehungsberechtigte mit Schüler verknüpft",
       fields: ["guardianLinks"],
     });
     return { guardian, link };
@@ -419,7 +419,7 @@ export async function unlinkGuardianStudent(db: DatabaseClient, id: string, acto
   return db.$transaction(async (tx) => {
     const existing = await tx.guardianStudent.findUniqueOrThrow({ where: { id }, include: { student: true } });
     await tx.guardianStudent.delete({ where: { id } });
-    await appendAudit(tx, { programId: existing.student.programId, actor, action: "UPDATE", entityType: "Person", entityId: existing.studentId, summary: "Removed guardian and student link", fields: ["guardianLinks"] });
+    await appendAudit(tx, { programId: existing.student.programId, actor, action: "UPDATE", entityType: "Person", entityId: existing.studentId, summary: "Verknüpfung Erziehungsberechtigte–Schüler entfernt", fields: ["guardianLinks"] });
   });
 }
 
@@ -447,7 +447,7 @@ type AssetUpdateInput = Partial<Omit<AssetCreateInput, "id" | "programId" | "cat
 export async function createAsset(db: DatabaseClient, input: AssetCreateInput, actor: string) {
   const initialStatus = input.status ?? AssetStatus.AVAILABLE;
   if (initialStatus === AssetStatus.ASSIGNED || initialStatus === AssetStatus.IN_REPAIR) {
-    throw new InventoryInvariantError("Assigned and in-repair states must come from lifecycle records.");
+    throw new InventoryInvariantError("Die Zustände „Verliehen“ und „In Reparatur“ ergeben sich aus Ausleihen und Reparaturen.");
   }
 
   return db.$transaction(async (tx) => {
@@ -460,7 +460,7 @@ export async function createAsset(db: DatabaseClient, input: AssetCreateInput, a
       action: "CREATE",
       entityType: "Asset",
       entityId: asset.id,
-      summary: "Created asset record",
+      summary: "Inventareintrag angelegt",
       fields: Object.keys(input).filter((field) => field !== "programId"),
     });
     return asset;
@@ -474,7 +474,7 @@ export async function updateAsset(db: DatabaseClient, id: string, data: AssetUpd
     if (data.status === AssetStatus.RETIRED || data.status === AssetStatus.MISSING) {
       const activeAssignments = await tx.assignment.count({ where: { assetId: id, checkedInAt: null } });
       if (activeAssignments > 0) {
-        throw new InventoryInvariantError("An assigned asset cannot be retired or marked missing.");
+        throw new InventoryInvariantError("Ein verliehener Gegenstand kann nicht ausgemustert oder als fehlend markiert werden.");
       }
     }
 
@@ -485,7 +485,7 @@ export async function updateAsset(db: DatabaseClient, id: string, data: AssetUpd
       action: "UPDATE",
       entityType: "Asset",
       entityId: id,
-      summary: "Updated asset record",
+      summary: "Inventareintrag aktualisiert",
       fields: Object.keys(data),
     });
 
@@ -511,7 +511,7 @@ export async function deleteAsset(db: DatabaseClient, id: string, actor: string)
       tx.eventEquipmentItem.count({ where: { assetId: id } }),
     ]);
     if (assignmentCount || repairCount || eventEquipmentCount) {
-      throw new InventoryInvariantError("Assets with assignment, repair, or event history cannot be deleted. Retire the asset instead.");
+      throw new InventoryInvariantError("Gegenstände mit Ausleih-, Reparatur- oder Terminverlauf können nicht gelöscht werden. Stattdessen ausmustern.");
     }
 
     for (const component of existing.components) {
@@ -522,7 +522,7 @@ export async function deleteAsset(db: DatabaseClient, id: string, actor: string)
         action: "DELETE",
         entityType: "AssetComponent",
         entityId: component.id,
-        summary: "Deleted component with unreferenced asset",
+        summary: "Teil mit unbenutztem Gegenstand gelöscht",
       });
     }
 
@@ -533,7 +533,7 @@ export async function deleteAsset(db: DatabaseClient, id: string, actor: string)
       action: "DELETE",
       entityType: "Asset",
       entityId: id,
-      summary: "Deleted unreferenced asset record",
+      summary: "Unbenutzten Inventareintrag gelöscht",
     });
     return asset;
   });
@@ -559,7 +559,7 @@ export async function createAssetComponent(db: DatabaseClient, input: ComponentI
       action: "CREATE",
       entityType: "AssetComponent",
       entityId: component.id,
-      summary: "Created attached component record",
+      summary: "Zugehöriges Teil angelegt",
       fields: Object.keys(input).filter((field) => field !== "assetId"),
     });
     return component;
@@ -582,7 +582,7 @@ export async function updateAssetComponent(
       action: "UPDATE",
       entityType: "AssetComponent",
       entityId: id,
-      summary: "Updated attached component record",
+      summary: "Zugehöriges Teil aktualisiert",
       fields: Object.keys(data),
     });
     return component;
@@ -600,7 +600,7 @@ export async function deleteAssetComponent(db: DatabaseClient, id: string, actor
       action: "DELETE",
       entityType: "AssetComponent",
       entityId: id,
-      summary: "Deleted attached component record",
+      summary: "Zugehöriges Teil gelöscht",
     });
     return component;
   });
@@ -628,7 +628,7 @@ export async function createOperatingPeriod(db: DatabaseClient, input: PeriodCre
       action: "CREATE",
       entityType: "OperatingPeriod",
       entityId: period.id,
-      summary: "Created operating period",
+      summary: "Zeitraum angelegt",
       fields: Object.keys(input).filter((field) => field !== "programId"),
     });
     return period;
@@ -650,7 +650,7 @@ export async function updateOperatingPeriod(
       action: "UPDATE",
       entityType: "OperatingPeriod",
       entityId: id,
-      summary: "Updated operating period",
+      summary: "Zeitraum aktualisiert",
       fields: Object.keys(data),
     });
     return period;
@@ -667,7 +667,7 @@ export async function deleteOperatingPeriod(db: DatabaseClient, id: string, acto
       action: "DELETE",
       entityType: "OperatingPeriod",
       entityId: id,
-      summary: "Deleted unreferenced operating period",
+      summary: "Unbenutzten Zeitraum gelöscht",
     });
     return period;
   });
@@ -696,20 +696,20 @@ export async function checkoutAsset(db: DatabaseClient, input: CheckoutInput, ac
     ]);
 
     if (asset.programId !== person.programId || asset.programId !== period.programId || (group && group.programId !== asset.programId)) {
-      throw new InventoryInvariantError("Asset, person, group, and operating period must belong to one program.");
+      throw new InventoryInvariantError("Gegenstand, Person, Gruppe und Zeitraum müssen zur selben Musikschule gehören.");
     }
     if (person.status !== PersonStatus.ACTIVE) {
-      throw new InventoryInvariantError("Assets can only be assigned to active people.");
+      throw new InventoryInvariantError("Gegenstände können nur an aktive Personen verliehen werden.");
     }
     if (group) {
       const membership = await tx.groupMembership.findUnique({ where: { groupId_personId: { groupId: group.id, personId: person.id } } });
-      if (!membership || membership.endedAt) throw new InventoryInvariantError("The selected person is not an active member of that group.");
+      if (!membership || membership.endedAt) throw new InventoryInvariantError("Die gewählte Person ist kein aktives Mitglied dieser Gruppe.");
     }
     if (asset.status === AssetStatus.RETIRED || asset.status === AssetStatus.MISSING) {
-      throw new InventoryInvariantError("Retired and missing assets cannot be checked out.");
+      throw new InventoryInvariantError("Ausgemusterte und fehlende Gegenstände können nicht verliehen werden.");
     }
     if (period.status !== OperatingPeriodStatus.OPEN) {
-      throw new InventoryInvariantError("New assignments require an open operating period.");
+      throw new InventoryInvariantError("Neue Ausleihen benötigen einen offenen Zeitraum.");
     }
 
     const [activeAssignments, openRepairs] = await Promise.all([
@@ -719,10 +719,10 @@ export async function checkoutAsset(db: DatabaseClient, input: CheckoutInput, ac
       }),
     ]);
     if (activeAssignments > 0) {
-      throw new InventoryInvariantError("Asset already has an active assignment.");
+      throw new InventoryInvariantError("Der Gegenstand ist bereits verliehen.");
     }
     if (openRepairs > 0) {
-      throw new InventoryInvariantError("Asset with an open repair cannot be checked out.");
+      throw new InventoryInvariantError("Ein Gegenstand in Reparatur kann nicht verliehen werden.");
     }
 
     const assignment = await tx.assignment.create({
@@ -734,7 +734,7 @@ export async function checkoutAsset(db: DatabaseClient, input: CheckoutInput, ac
       action: "CHECKOUT",
       entityType: "Assignment",
       entityId: assignment.id,
-      summary: "Checked out asset",
+      summary: "Gegenstand verliehen",
       fields: ["assetId", "personId", "groupId", "operatingPeriodId", "checkedOutAt", "expectedReturnAt", "conditionOut", "agreementOnFile"],
     });
     await syncAssetStatus(tx, asset.id, actor);
@@ -760,7 +760,7 @@ export async function updateAssignment(
       action: "UPDATE",
       entityType: "Assignment",
       entityId: id,
-      summary: "Updated assignment record",
+      summary: "Ausleihe aktualisiert",
       fields: Object.keys(data),
     });
     return assignment;
@@ -779,7 +779,7 @@ export async function checkinAsset(
       include: { asset: { select: { programId: true } } },
     });
     if (existing.checkedInAt) {
-      throw new InventoryInvariantError("Assignment is already closed.");
+      throw new InventoryInvariantError("Die Ausleihe ist bereits abgeschlossen.");
     }
 
     const assignment = await tx.assignment.update({
@@ -797,7 +797,7 @@ export async function checkinAsset(
       action: "CHECKIN",
       entityType: "Assignment",
       entityId: id,
-      summary: "Checked in asset",
+      summary: "Gegenstand zurückgenommen",
       fields: ["checkedInAt", "conditionIn", "resolution", "notes"],
     });
     await syncAssetStatus(tx, existing.assetId, actor);
@@ -822,7 +822,7 @@ export async function checkinAssetWithOptionalRepair(
       where: { id },
       include: { asset: { select: { programId: true } } },
     });
-    if (existing.checkedInAt) throw new InventoryInvariantError("Assignment is already closed.");
+    if (existing.checkedInAt) throw new InventoryInvariantError("Die Ausleihe ist bereits abgeschlossen.");
 
     const assignment = await tx.assignment.update({
       where: { id },
@@ -839,7 +839,7 @@ export async function checkinAssetWithOptionalRepair(
       action: "CHECKIN",
       entityType: "Assignment",
       entityId: id,
-      summary: "Checked in asset",
+      summary: "Gegenstand zurückgenommen",
       fields: ["checkedInAt", "conditionIn", "resolution", "notes"],
     });
 
@@ -863,7 +863,7 @@ export async function checkinAssetWithOptionalRepair(
         action: "CREATE",
         entityType: "Repair",
         entityId: repair.id,
-        summary: "Opened repair from check-in inspection",
+        summary: "Reparatur aus Rücknahmeprüfung eröffnet",
         fields: ["openedAt", "description", "vendor", "cost", "status"],
       });
     }
@@ -886,7 +886,7 @@ export async function deleteAssignment(db: DatabaseClient, id: string, actor: st
       action: "DELETE",
       entityType: "Assignment",
       entityId: id,
-      summary: "Deleted assignment record",
+      summary: "Ausleihe gelöscht",
     });
     await syncAssetStatus(tx, existing.assetId, actor);
     return assignment;
@@ -912,14 +912,14 @@ export async function createRepair(db: DatabaseClient, input: RepairCreateInput,
       tx.operatingPeriod.findUniqueOrThrow({ where: { id: input.operatingPeriodId } }),
     ]);
     if (asset.programId !== period.programId) {
-      throw new InventoryInvariantError("Asset and repair period must belong to one program.");
+      throw new InventoryInvariantError("Gegenstand und Reparaturzeitraum müssen zur selben Musikschule gehören.");
     }
     if (asset.status === AssetStatus.RETIRED || asset.status === AssetStatus.MISSING) {
-      throw new InventoryInvariantError("Retired and missing assets cannot enter repair.");
+      throw new InventoryInvariantError("Ausgemusterte und fehlende Gegenstände können nicht zur Reparatur.");
     }
     const activeAssignments = await tx.assignment.count({ where: { assetId: asset.id, checkedInAt: null } });
     if (activeAssignments > 0) {
-      throw new InventoryInvariantError("Check in an assigned asset before opening a repair.");
+      throw new InventoryInvariantError("Vor einer Reparatur muss der verliehene Gegenstand zurückgenommen werden.");
     }
 
     const repair = await tx.repair.create({
@@ -931,7 +931,7 @@ export async function createRepair(db: DatabaseClient, input: RepairCreateInput,
       action: "CREATE",
       entityType: "Repair",
       entityId: repair.id,
-      summary: "Created repair record",
+      summary: "Reparatur angelegt",
       fields: Object.keys(input).filter((field) => field !== "assetId"),
     });
     await syncAssetStatus(tx, asset.id, actor);
@@ -955,12 +955,12 @@ export async function rolloverOperatingPeriod(
         orderBy: { timestamp: "desc" },
       }),
     ]);
-    if (currentPeriod.status !== OperatingPeriodStatus.OPEN) throw new InventoryInvariantError("Only an open period can roll over.");
+    if (currentPeriod.status !== OperatingPeriodStatus.OPEN) throw new InventoryInvariantError("Nur ein offener Zeitraum kann gewechselt werden.");
     if (outstanding > 0) throw new InventoryInvariantError(`${outstanding} assignments remain open.`);
     if (!latestBackup || (latestMutation && latestBackup.createdAt < latestMutation.timestamp)) {
-      throw new InventoryInvariantError("Create a fresh full backup after the latest record change before rollover.");
+      throw new InventoryInvariantError("Vor dem Jahreswechsel nach der letzten Änderung eine neue Vollsicherung erstellen.");
     }
-    if (!input.nextLabel.trim()) throw new InventoryInvariantError("The next period label is required.");
+    if (!input.nextLabel.trim()) throw new InventoryInvariantError("Die Bezeichnung des nächsten Zeitraums fehlt.");
 
     const activeStudents = await tx.person.findMany({ where: { programId: input.programId, status: PersonStatus.ACTIVE, studentProfile: { isNot: null } }, include: { studentProfile: true } });
     let promoted = 0;
@@ -980,7 +980,7 @@ export async function rolloverOperatingPeriod(
         action: "ROLLOVER",
         entityType: "Person",
         entityId: student.id,
-        summary: graduating ? "Graduated student during period rollover" : "Advanced student grade during period rollover",
+        summary: graduating ? "Schüler beim Jahreswechsel als abgegangen markiert" : "Klassenstufe beim Jahreswechsel erhöht",
         fields: graduating ? ["status"] : ["grade"],
       });
       if (graduating) graduated += 1;
@@ -998,7 +998,7 @@ export async function rolloverOperatingPeriod(
       action: "ROLLOVER",
       entityType: "OperatingPeriod",
       entityId: currentPeriod.id,
-      summary: "Closed operating period after verified backup",
+      summary: "Zeitraum nach geprüfter Sicherung abgeschlossen",
       fields: ["status", "endsAt", "archivePath"],
     });
 
@@ -1018,7 +1018,7 @@ export async function rolloverOperatingPeriod(
       action: "ROLLOVER",
       entityType: "OperatingPeriod",
       entityId: nextPeriod.id,
-      summary: "Opened next operating period",
+      summary: "Nächsten Zeitraum eröffnet",
       fields: ["label", "startsAt", "periodKind", "status"],
     });
     return { nextPeriod, promoted, graduated, backupFilename: latestBackup.filename };
@@ -1043,7 +1043,7 @@ export async function updateRepair(
       action: "UPDATE",
       entityType: "Repair",
       entityId: id,
-      summary: "Updated repair record",
+      summary: "Reparatur aktualisiert",
       fields: Object.keys(data),
     });
     await syncAssetStatus(tx, existing.assetId, actor);
@@ -1064,7 +1064,7 @@ export async function deleteRepair(db: DatabaseClient, id: string, actor: string
       action: "DELETE",
       entityType: "Repair",
       entityId: id,
-      summary: "Deleted repair record",
+      summary: "Reparatur gelöscht",
     });
     await syncAssetStatus(tx, existing.assetId, actor);
     return repair;
@@ -1101,14 +1101,14 @@ export async function importStudents(db: DatabaseClient, programId: string, rows
         await tx.studentProfile.update({ where: { personId: profile.personId }, data: { grade: row.grade, schoolStudentId: row.schoolStudentId } });
         await tx.personClassification.upsert({ where: { personId_classification: { personId: profile.personId, classification: PersonClassificationType.STUDENT } }, update: {}, create: { personId: profile.personId, classification: PersonClassificationType.STUDENT } });
         await tx.groupMembership.upsert({ where: { groupId_personId: { groupId: group.id, personId: profile.personId } }, update: { endedAt: null }, create: { id: randomUUID(), groupId: group.id, personId: profile.personId } });
-        await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Person", entityId: profile.personId, summary: "Updated student from roster import", fields: Object.keys(row) });
+        await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Person", entityId: profile.personId, summary: "Schüler aus Import aktualisiert", fields: Object.keys(row) });
         updated++;
       } else {
         const person = await tx.person.create({ data: { id: randomUUID(), programId, firstName: row.firstName, lastName: row.lastName, status: PersonStatus.ACTIVE } });
         await tx.studentProfile.create({ data: { personId: person.id, programId, grade: row.grade, schoolStudentId: row.schoolStudentId } });
         await tx.personClassification.create({ data: { personId: person.id, classification: PersonClassificationType.STUDENT } });
         await tx.groupMembership.create({ data: { id: randomUUID(), groupId: group.id, personId: person.id } });
-        await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Person", entityId: person.id, summary: "Created student from roster import", fields: Object.keys(row) });
+        await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Person", entityId: person.id, summary: "Schüler aus Import angelegt", fields: Object.keys(row) });
         created++;
       }
     }
@@ -1154,11 +1154,11 @@ export async function importAssets(db: DatabaseClient, programId: string, rows: 
       const existing = await tx.asset.findUnique({ where: { programId_schoolAssetTag: { programId, schoolAssetTag: row.schoolAssetTag } } });
       if (existing) {
         await tx.asset.update({ where: { id: existing.id }, data: row });
-        await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Asset", entityId: existing.id, summary: "Updated asset from inventory import", fields: Object.keys(row) });
+        await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Asset", entityId: existing.id, summary: "Gegenstand aus Inventar-Import aktualisiert", fields: Object.keys(row) });
         updated++;
       } else {
         const asset = await tx.asset.create({ data: { ...row, id: randomUUID(), programId, status: AssetStatus.AVAILABLE } });
-        await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Asset", entityId: asset.id, summary: "Created asset from inventory import", fields: Object.keys(row) });
+        await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Asset", entityId: asset.id, summary: "Gegenstand aus Inventar-Import angelegt", fields: Object.keys(row) });
         created++;
       }
     }

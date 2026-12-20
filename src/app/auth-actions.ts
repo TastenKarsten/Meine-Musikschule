@@ -19,12 +19,12 @@ export async function setupDirectorAction(formData: FormData) {
   const programName = value(formData, "programName");
   const password = value(formData, "password");
   const confirmation = value(formData, "confirmation");
-  if (password !== confirmation) loginError("Passwords do not match.", true);
+  if (password !== confirmation) loginError("Die Passwörter stimmen nicht überein.", true);
   let user;
   try {
     user = await setupFirstInstallation(programName, username, password);
   } catch (error) {
-    loginError(error instanceof Error ? error.message : "Account setup failed.", true);
+    loginError(error instanceof Error ? error.message : "Einrichtung des Kontos fehlgeschlagen.", true);
   }
   await createSession(user!.id);
   redirect("/today");
@@ -34,15 +34,15 @@ export async function setupDemoAction(formData: FormData) {
   const username = value(formData, "username");
   const password = value(formData, "password");
   const confirmation = value(formData, "confirmation");
-  if (password !== confirmation) loginError("Passwords do not match.", true);
+  if (password !== confirmation) loginError("Die Passwörter stimmen nicht überein.", true);
   let user;
   try {
     const db = getDb();
-    if (await db.staffUser.count()) throw new Error("The director account already exists.");
+    if (await db.staffUser.count()) throw new Error("Das Konto der Leitung existiert bereits.");
     await seedRidgeline(db);
     user = await setupFirstInstallation("Ridgeline Middle School Band", username, password);
   } catch (error) {
-    loginError(error instanceof Error ? error.message : "Demo setup failed.", true);
+    loginError(error instanceof Error ? error.message : "Einrichtung der Demo fehlgeschlagen.", true);
   }
   await createSession(user!.id);
   redirect("/today?demo=1");
@@ -50,7 +50,7 @@ export async function setupDemoAction(formData: FormData) {
 
 export async function loginAction(formData: FormData) {
   const user = await authenticate(value(formData, "username"), value(formData, "password"));
-  if (!user) loginError("Username or password is incorrect.");
+  if (!user) loginError("Benutzername oder Passwort ist falsch.");
   redirect("/today");
 }
 

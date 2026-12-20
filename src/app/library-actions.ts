@@ -38,12 +38,12 @@ function date(formData: FormData, key: string, required = true) {
     return null;
   }
   const parsed = new Date(`${value}T12:00:00`);
-  if (Number.isNaN(parsed.getTime())) throw new Error("Enter a valid date.");
+  if (Number.isNaN(parsed.getTime())) throw new Error("Gültiges Datum eingeben.");
   return parsed;
 }
 
 function message(error: unknown) {
-  return error instanceof Error ? error.message : "The library operation could not be completed.";
+  return error instanceof Error ? error.message : "Der Bibliotheksvorgang konnte nicht abgeschlossen werden.";
 }
 
 function withMessage(path: string, kind: "success" | "error", value: string) {
@@ -74,7 +74,7 @@ export async function createLibraryItemAction(formData: FormData) {
     redirect(withMessage("/library", "error", message(error)));
   }
   revalidatePath("/library");
-  redirect(withMessage(`/library/${itemId}`, "success", "Music set added to the library."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Notensatz zur Bibliothek hinzugefügt."));
 }
 
 export async function previewCutTimeLibraryImportAction(input: CutTimeLibraryImportInput) {
@@ -87,7 +87,7 @@ export async function commitCutTimeLibraryImportAction(formData: FormData) {
   let result: Awaited<ReturnType<typeof commitCutTimeLibraryImport>>;
   try {
     const raw = formData.get("libraryImportJson");
-    if (typeof raw !== "string" || !raw) throw new Error("Preview the CutTime library import before committing it.");
+    if (typeof raw !== "string" || !raw) throw new Error("Vorschau des CutTime-Bibliotheksimports vor der Übernahme.");
     const library = JSON.parse(raw) as CutTimeLibraryImportInput;
     const user = await requirePermission("MANAGE_LIBRARY");
     const { program } = await getProgramContext(getDb());
@@ -108,7 +108,7 @@ export async function updateLibraryItemAction(formData: FormData) {
   }
   revalidatePath("/library");
   revalidatePath(`/library/${itemId}`);
-  redirect(withMessage(`/library/${itemId}`, "success", "Library record updated."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Notensatz aktualisiert."));
 }
 
 export async function archiveLibraryItemAction(formData: FormData) {
@@ -119,7 +119,7 @@ export async function archiveLibraryItemAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath("/library");
-  redirect(withMessage(`/library/${itemId}`, "success", "Library record archived. Its history remains available."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Notensatz archiviert. Der Verlauf bleibt verfügbar."));
 }
 
 export async function addLibraryComponentAction(formData: FormData) {
@@ -127,7 +127,7 @@ export async function addLibraryComponentAction(formData: FormData) {
   try {
     const statusValue = text(formData, "status");
     const status = statusValue === LibraryComponentStatus.MISSING ? LibraryComponentStatus.MISSING : statusValue === LibraryComponentStatus.DAMAGED ? LibraryComponentStatus.DAMAGED : null;
-    if (!status) throw new Error("Choose missing or damaged.");
+    if (!status) throw new Error("Fehlend oder beschädigt wählen.");
     await addLibraryComponentNote(getDb(), {
       itemId, componentName: text(formData, "componentName"), status,
       notedAt: date(formData, "notedAt")!, notes: optional(formData, "notes"),
@@ -136,7 +136,7 @@ export async function addLibraryComponentAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath("/library");
-  redirect(withMessage(`/library/${itemId}`, "success", "Component issue recorded."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Mangel erfasst."));
 }
 
 export async function resolveLibraryComponentAction(formData: FormData) {
@@ -147,7 +147,7 @@ export async function resolveLibraryComponentAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath("/library");
-  redirect(withMessage(`/library/${itemId}`, "success", "Component marked replaced and resolved."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Teil als ersetzt markiert und erledigt."));
 }
 
 export async function checkoutLibraryItemAction(formData: FormData) {
@@ -162,7 +162,7 @@ export async function checkoutLibraryItemAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath("/library");
-  redirect(withMessage(`/library/${itemId}`, "success", "Complete score-and-parts set checked out."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Kompletter Notensatz ausgeliehen."));
 }
 
 export async function closeLibraryLoanAction(formData: FormData) {
@@ -170,7 +170,7 @@ export async function closeLibraryLoanAction(formData: FormData) {
   try {
     const statusValue = text(formData, "status");
     const status = statusValue === LibraryLoanStatus.RETURNED ? LibraryLoanStatus.RETURNED : statusValue === LibraryLoanStatus.LOST ? LibraryLoanStatus.LOST : null;
-    if (!status) throw new Error("Choose returned or lost.");
+    if (!status) throw new Error("Zurückgegeben oder verloren wählen.");
     await closeLibraryLoan(getDb(), text(formData, "loanId"), {
       returnedAt: date(formData, "returnedAt")!, status, notes: optional(formData, "notes"),
     }, await actor());
@@ -178,7 +178,7 @@ export async function closeLibraryLoanAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath("/library");
-  redirect(withMessage(`/library/${itemId}`, "success", "Library loan closed."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Notenausleihe abgeschlossen."));
 }
 
 export async function addPerformanceRecordAction(formData: FormData) {
@@ -193,13 +193,13 @@ export async function addPerformanceRecordAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath("/library");
-  redirect(withMessage(`/library/${itemId}`, "success", "Performance added to the set history."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Aufführung zum Notensatz hinzugefügt."));
 }
 
 export async function addLibraryLinkAction(formData: FormData) {
   const itemId = text(formData, "itemId");
   try {
-    if (formData.get("copyrightAcknowledged") !== "on") throw new Error("Acknowledge that the program may retain and use this resource.");
+    if (formData.get("copyrightAcknowledged") !== "on") throw new Error("Bestätigen, dass die Musikschule diese Ressource aufbewahren und nutzen darf.");
     await addLibraryResource(getDb(), {
       itemId, kind: LibraryResourceKind.EXTERNAL_LINK, label: text(formData, "label"), externalUrl: text(formData, "externalUrl"), copyrightAcknowledgedAt: new Date(),
     }, await actor());
@@ -207,16 +207,16 @@ export async function addLibraryLinkAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath(`/library/${itemId}`);
-  redirect(withMessage(`/library/${itemId}`, "success", "External resource link added."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Externer Link hinzugefügt."));
 }
 
 export async function uploadLibraryFileAction(formData: FormData) {
   const itemId = text(formData, "itemId");
   let stored: Awaited<ReturnType<typeof storeLibraryFile>> | null = null;
   try {
-    if (formData.get("copyrightAcknowledged") !== "on") throw new Error("Acknowledge that the program may retain and use this file.");
+    if (formData.get("copyrightAcknowledged") !== "on") throw new Error("Bestätigen, dass die Musikschule diese Datei aufbewahren und nutzen darf.");
     const file = formData.get("file");
-    if (!(file instanceof File)) throw new Error("Choose a local file.");
+    if (!(file instanceof File)) throw new Error("Lokale Datei wählen.");
     stored = await storeLibraryFile(itemId, file);
     await addLibraryResource(getDb(), {
       itemId, kind: LibraryResourceKind.LOCAL_FILE, label: text(formData, "label") || stored.fileName,
@@ -227,7 +227,7 @@ export async function uploadLibraryFileAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath(`/library/${itemId}`);
-  redirect(withMessage(`/library/${itemId}`, "success", "Local file stored in the managed Band Office library."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Datei lokal in der Notenbibliothek gespeichert."));
 }
 
 export async function removeLibraryResourceAction(formData: FormData) {
@@ -239,5 +239,5 @@ export async function removeLibraryResourceAction(formData: FormData) {
     redirect(withMessage(`/library/${itemId}`, "error", message(error)));
   }
   revalidatePath(`/library/${itemId}`);
-  redirect(withMessage(`/library/${itemId}`, "success", "Library resource removed. Its audit record remains."));
+  redirect(withMessage(`/library/${itemId}`, "success", "Bibliotheksressource entfernt. Der Protokolleintrag bleibt."));
 }
