@@ -1,6 +1,7 @@
 // Musikschule Phase 3: Tarife, Unterrichtsverträge, Stundenplan, Ferien und Ausfälle.
 // Jede Änderung schreibt in derselben Transaktion einen Eintrag ins Änderungsprotokoll.
 import { randomUUID } from "node:crypto";
+import { vorgabenThueringen } from "@/musikschule/ferien-thueringen";
 import type { createPrismaClient } from "@/lib/db";
 import {
   BILLING_MODES, EXCEPTION_KINDS, addDays, HOLIDAY_KINDS, TARIFF_KINDS, TAX_RULES,
@@ -236,6 +237,24 @@ export async function deleteHoliday(db: DatabaseClient, id: string, actor: strin
   return db.$transaction(async (tx) => {
     const holiday = await tx.msHoliday.delete({ where: { id } });
     await audit(tx, holiday.programId, actor, "DELETE", "MsHoliday", id, `Freier Zeitraum entfernt: ${holiday.name}`);
+  });
+}
+
+/** Übernimmt Schulferien und Feiertage für Thüringen. Bereits vorhandene Einträge (gleicher Name und Beginn) bleiben unberührt. */
+export async function importHolidaysThueringen(db: DatabaseClient, programId: string, year: number, actor: string) {
+  const vorgaben = vorgabenThueringen(year);
+  if (!vorgaben.length) throw new Error("Für dieses Jahr sind keine Daten hinterlegt.");
+  return db.$transaction(async (tx) => {
+    const vorhanden = await tx.msHoliday.findMany({ where: { programId } });
+    const schluessel = new Set(vorhanden.map((holiday) => `${holiday.name}|${dayKey(holiday.startDate)}`));
+    let neu = 0;
+    for (const vorgabe of vorgaben) {
+      if (schluessel.has(`${vorgabe.name}|${vorgabe.startDate}`)) continue;
+      await tx.msHoliday.create({ data: { id: randomUUID(), programId, name: vorgabe.name, kind: vorgabe.kind, startDate: dateFromKey(vorgabe.startDate), endDate: dateFromKey(vorgabe.endDate) } });
+      neu += 1;
+    }
+    if (neu) await audit(tx, programId, actor, "CREATE", "MsHoliday", `thueringen-${year}`, `Ferien und Feiertage Thüringen ${year} übernommen (${neu} Einträge)`);
+    return neu;
   });
 }
 

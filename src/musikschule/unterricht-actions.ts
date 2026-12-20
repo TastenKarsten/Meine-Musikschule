@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { actor, checked, optional, run, safeReturn, text } from "@/musikschule/form-helpers";
 import { parseEuroToCents } from "@/musikschule/unterricht";
-import { addSlot, createContract, createHoliday, createTariff, deleteHoliday, endContract, endSlot, recordException, removeException, updateContract, updateTariff, type TariffInput } from "@/musikschule/unterricht-service";
+import { addSlot, createContract, createHoliday, createTariff, deleteHoliday, importHolidaysThueringen, endContract, endSlot, recordException, removeException, updateContract, updateTariff, type TariffInput } from "@/musikschule/unterricht-service";
 
 function int(formData: FormData, key: string, fallback?: number) {
   const value = text(formData, key);
@@ -112,6 +112,14 @@ export async function createHolidayAction(formData: FormData) {
 
 export async function deleteHolidayAction(formData: FormData) {
   await run("/unterricht?bereich=ferien", "Zeitraum entfernt.", async () => deleteHoliday(getDb(), text(formData, "id"), await actor("MANAGE_SETTINGS")));
+}
+
+export async function importHolidaysThueringenAction(formData: FormData) {
+  await run("/unterricht?bereich=ferien", "Ferien und Feiertage für Thüringen übernommen.", async () => {
+    const username = await actor("MANAGE_SETTINGS");
+    const program = await getProgram(getDb());
+    return importHolidaysThueringen(getDb(), program.id, int(formData, "year"), username);
+  });
 }
 
 // ---------------------------------------------------------------- Ausfälle
