@@ -336,6 +336,11 @@ model Program {
   calendarSubscriptions CalendarSubscription[]
   migrationRuns         MigrationRun[]
   externalReferences    ExternalReference[]
+  // Musikschule: Rückverweise auf eigene Tabellen (keine neuen Spalten in Program)
+  msPersonDetails       MsPersonDetails[]
+  msBillingParties      MsBillingParty[]
+  msLocations           MsLocation[]
+  msSubjects            MsSubject[]
 }
 
 model StaffUser {
@@ -530,6 +535,10 @@ model Person {
   formRequestsSubject  FormRequest[]                @relation("FormRequestSubject")
   eventParticipants    EventParticipant[]
   volunteerSignups     VolunteerSignup[]
+  // Musikschule: Rückverweise auf eigene Tabellen (keine neuen Spalten in Person)
+  msDetails            MsPersonDetails?
+  msBillingAssignment  MsStudentBilling?
+  msBillingParties     MsBillingParty[]
 
   @@index([programId, status])
   @@index([programId, lastName, firstName])
@@ -1420,4 +1429,103 @@ model CommunicationJob {
 
   @@index([status, runAt])
   @@index([announcementId])
+}
+
+// ---------------------------------------------------------------------------
+// Musikschule: eigene Tabellen (Präfix Ms). Nur ergänzend, Band-Office-Tabellen
+// bleiben unverändert.
+// ---------------------------------------------------------------------------
+
+/// Zusätzliche Angaben zu einer Person: Anschrift, Geburtsdatum, Einwilligungen.
+model MsPersonDetails {
+  personId         String    @id
+  programId        String
+  salutation       String?
+  birthDate        DateTime?
+  isAdult          Boolean   @default(false)
+  street           String?
+  postalCode       String?
+  city             String?
+  emergencyContact String?
+  privacyConsentAt DateTime?
+  photoConsent     Boolean   @default(false)
+  updatedAt        DateTime  @updatedAt
+  person           Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  program          Program   @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([programId])
+}
+
+/// Rechnungsempfänger: Elternteil, erwachsener Schüler, Schule, Kita oder Firma.
+model MsBillingParty {
+  id               String             @id
+  programId        String
+  personId         String?
+  name             String
+  addressAddition  String?
+  street           String?
+  postalCode       String?
+  city             String?
+  email            String?
+  phone            String?
+  isBusiness       Boolean            @default(false)
+  vatId            String?
+  leitwegId        String?
+  directDebit      Boolean            @default(false)
+  iban             String?
+  accountHolder    String?
+  mandateReference String?
+  mandateSignedAt  DateTime?
+  notes            String?
+  active           Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  program          Program            @relation(fields: [programId], references: [id], onDelete: Restrict)
+  person           Person?            @relation(fields: [personId], references: [id], onDelete: SetNull)
+  students         MsStudentBilling[]
+
+  @@index([programId, active, name])
+  @@index([personId])
+}
+
+/// Wer die Rechnungen eines Schülers bekommt.
+model MsStudentBilling {
+  studentPersonId String         @id
+  billingPartyId  String
+  updatedAt       DateTime       @updatedAt
+  student         Person         @relation(fields: [studentPersonId], references: [id], onDelete: Cascade)
+  billingParty    MsBillingParty @relation(fields: [billingPartyId], references: [id], onDelete: Restrict)
+
+  @@index([billingPartyId])
+}
+
+/// Unterrichtsort: Hausbesuch, Schule, Kita, eigener Raum oder online.
+model MsLocation {
+  id         String   @id
+  programId  String
+  name       String
+  kind       String   @default("HOME_VISIT")
+  street     String?
+  postalCode String?
+  city       String?
+  distanceKm Float    @default(0)
+  notes      String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  program    Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([programId, active, name])
+}
+
+/// Unterrichtsfach bzw. Instrument.
+model MsSubject {
+  id        String   @id
+  programId String
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  program   Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@unique([programId, name])
 }
