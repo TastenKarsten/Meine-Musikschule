@@ -1,7 +1,7 @@
 import path from "node:path";
 import { runSqliteMigrations } from "../desktop/migrations.mjs";
 
-const databaseUrl = process.env.DATABASE_URL || "file:./data/bandos.db";
+const databaseUrl = process.env.DATABASE_URL || "file:./data/musikschule.db";
 if (!databaseUrl.startsWith("file:")) {
   throw new Error("Band Office v0.1 deployment migrations require a SQLite file URL.");
 }

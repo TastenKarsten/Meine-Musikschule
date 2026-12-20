@@ -3,7 +3,7 @@ import { dirname, isAbsolute, resolve } from "node:path";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "@/generated/prisma/client";
 
-const DEFAULT_DATABASE_URL = "file:./data/bandos.db";
+const DEFAULT_DATABASE_URL = "file:./data/musikschule.db";
 
 function ensureDatabaseDirectory(databaseUrl: string) {
   if (!databaseUrl.startsWith("file:")) {

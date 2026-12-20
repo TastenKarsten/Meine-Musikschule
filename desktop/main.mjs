@@ -19,8 +19,8 @@ let communicationWorkerTimer = null;
 const communicationWorkerToken = randomBytes(32).toString("hex");
 const applicationStartedAt = new Date().toISOString();
 
-app.setName("Band Office");
-app.setPath("userData", path.join(app.getPath("appData"), "BandOS"));
+app.setName("Mobile Musikschule");
+app.setPath("userData", path.join(app.getPath("appData"), "MobileMusikschule"));
 if (process.env.BANDOS_DESKTOP_USER_DATA) app.setPath("userData", path.resolve(process.env.BANDOS_DESKTOP_USER_DATA));
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -87,7 +87,7 @@ async function startApplicationServer(databasePath, smtpPassword) {
       BANDOS_STARTED_AT: applicationStartedAt,
       ...(smtpPassword && !process.env.BANDOS_SMTP_PASSWORD ? { BANDOS_SMTP_PASSWORD: smtpPassword } : {}),
     },
-    serviceName: "Band Office Local Server",
+    serviceName: "Mobile Musikschule Local Server",
     stdio: ["ignore", "pipe", "pipe"],
   });
   localServerProcess.on("exit", (code) => {
@@ -176,7 +176,7 @@ async function createWindow(origin) {
     minWidth: 900,
     minHeight: 620,
     show: false,
-    title: "Band Office",
+    title: "Mobile Musikschule",
     backgroundColor: "#f5f6f4",
     webPreferences: {
       contextIsolation: true,

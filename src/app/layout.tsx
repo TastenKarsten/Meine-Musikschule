@@ -3,19 +3,19 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Band Office",
-    template: "%s | Band Office",
+    default: "Mobile Musikschule",
+    template: "%s | Mobile Musikschule",
   },
-  description: "Open-source operations for school music programs.",
+  description: "Verwaltung für Deine Mobile Musikschule.",
   icons: {
-    icon: "/brand/band-office-mark.png",
-    apple: "/brand/band-office-mark.png",
+    icon: "/brand/musikschule-mark.svg",
+    apple: "/brand/musikschule-mark.svg",
   },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="de">
       <body>{children}</body>
     </html>
   );
