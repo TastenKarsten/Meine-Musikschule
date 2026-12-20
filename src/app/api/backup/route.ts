@@ -69,6 +69,12 @@ const BACKUP_TABLES = [
   ["operating_periods", "OperatingPeriod"],
   ["audit_log", "AuditLog"],
   ["backup_records", "BackupRecord"],
+  // Musikschule: eigene Tabellen auch im lesbaren Export
+  ["ms_person_details", "MsPersonDetails"],
+  ["ms_billing_parties", "MsBillingParty"],
+  ["ms_student_billing", "MsStudentBilling"],
+  ["ms_locations", "MsLocation"],
+  ["ms_subjects", "MsSubject"],
 ] as const;
 
 async function buildArchive() {

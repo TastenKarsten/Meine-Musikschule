@@ -32,3 +32,16 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/layout.tsx`: Viewport und Apple-Web-App-Angaben
 - `src/proxy.ts`: Manifest ohne Anmeldung abrufbar
 - `src/lib/auth.ts`: Mit `MUSIKSCHULE_WLAN_HTTP=1` funktioniert die Anmeldung auch über http im Heim-WLAN
+
+## Phase 2 – Stammdaten
+
+- `prisma/schema.prisma`: neue Tabellen `MsPersonDetails`, `MsBillingParty`, `MsStudentBilling`, `MsLocation`, `MsSubject`; in `Program` und `Person` nur Rückverweise ergänzt (keine neuen Spalten in bestehenden Tabellen)
+- `prisma/migrations/20261220170000_musikschule_stammdaten` (neu): legt nur neue Tabellen an
+- `src/musikschule/` (neu): Dienste, Prüfregeln (IBAN, PLZ), Server-Aktionen, Bausteine
+- `src/app/(director)/stammdaten/page.tsx` (neu): Rechnungsempfänger, Unterrichtsorte, Fächer
+- `src/app/(director)/roster/[id]/page.tsx`: Bereich „Anschrift und Einwilligungen“ und „Rechnung geht an“ eingefügt, restliche Texte übersetzt
+- `src/components/app-shell.tsx`: Menüpunkt „Stammdaten“
+- `src/app/api/backup/route.ts`: neue Tabellen auch im lesbaren Export
+- `src/app/globals.css`: Klasse `.ms-tabs`
+- `scripts/test-desktop-runtime.mjs`: neue Migration in der erwarteten Liste
+- `tests/musikschule-stammdaten.test.ts` (neu)
