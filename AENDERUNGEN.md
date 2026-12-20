@@ -45,3 +45,9 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/globals.css`: Klasse `.ms-tabs`
 - `scripts/test-desktop-runtime.mjs`: neue Migration in der erwarteten Liste
 - `tests/musikschule-stammdaten.test.ts` (neu)
+
+## Start auf dem Mac ohne Git
+
+- `scripts/installieren.sh` (neu): lädt die aktuelle Version per `curl` nach `~/MobileMusikschule` (ohne Gatekeeper-Sperre), behält `data/` und `.env`, legt Startsymbole auf den Schreibtisch
+- `scripts/musikschule-start.sh`: findet Node.js auch beim Doppelklick, prüft die Version, baut ohne Git nur bei geänderten Quellen neu, Fenster bleibt bei Fehlern offen
+- `start-musikschule*.command`: starten das Skript über `bash`, brauchen kein Ausführungsrecht mehr
