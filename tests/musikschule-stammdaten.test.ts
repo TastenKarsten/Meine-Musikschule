@@ -1,20 +1,23 @@
 // Musikschule: Tests für die Stammdaten. Alle Daten sind erfunden.
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PersonClassificationType } from "@/generated/prisma/client";
 import { createPrismaClient } from "@/lib/db";
 import { createPerson, deletePerson } from "@/lib/inventory-service";
-import { RIDGELINE_PROGRAM_ID } from "@/lib/seed-data";
 import { assignBillingParty, createBillingParty, createBillingPartyFromPerson, createLocation, createSubject, savePersonDetails, setSubjectActive, updateBillingParty } from "@/musikschule/stammdaten-service";
 import { isValidIban, maskIban } from "@/musikschule/validierung";
 
 const db = createPrismaClient(process.env.DATABASE_URL);
 afterAll(async () => { await db.$disconnect(); });
 
+// Eigene Test-Musikschule, damit die Zählungen der Band-Office-Demodaten unberührt bleiben.
+const TEST_PROGRAMM = "ms-test-stammdaten";
+beforeAll(async () => { await db.program.upsert({ where: { id: TEST_PROGRAMM }, create: { id: TEST_PROGRAMM, name: "Test-Musikschule" }, update: {} }); });
+
 // Offizielle Beispiel-IBAN aus der Dokumentation der Deutschen Bundesbank, keine echte Bankverbindung.
 const BEISPIEL_IBAN = "DE02 1203 0000 0000 2020 51";
 
 async function testSchueler(vorname: string) {
-  return createPerson(db, { programId: RIDGELINE_PROGRAM_ID, firstName: vorname, lastName: "Testfall", classifications: [PersonClassificationType.STUDENT], student: { grade: 3 } }, "test-director");
+  return createPerson(db, { programId: TEST_PROGRAMM, firstName: vorname, lastName: "Testfall", classifications: [PersonClassificationType.STUDENT], student: { grade: 3 } }, "test-director");
 }
 
 describe("Musikschule: Prüfregeln", () => {
@@ -40,9 +43,9 @@ describe("Musikschule: Stammdaten", () => {
   });
 
   it("legt Rechnungsempfänger an, prüft Lastschriftangaben und protokolliert keine Bankdaten", async () => {
-    await expect(createBillingParty(db, RIDGELINE_PROGRAM_ID, { name: "Familie Testfall", directDebit: true, iban: BEISPIEL_IBAN }, "test-director")).rejects.toThrow(/Mandatsreferenz/);
-    await expect(createBillingParty(db, RIDGELINE_PROGRAM_ID, { name: "Familie Testfall", iban: "DE00 0000" }, "test-director")).rejects.toThrow(/IBAN ist ungültig/);
-    const partei = await createBillingParty(db, RIDGELINE_PROGRAM_ID, { name: "Familie Testfall", postalCode: "12345", directDebit: true, iban: BEISPIEL_IBAN, mandateReference: "MS-0001", mandateSignedAt: new Date("2026-12-01T12:00:00Z") }, "test-director");
+    await expect(createBillingParty(db, TEST_PROGRAMM, { name: "Familie Testfall", directDebit: true, iban: BEISPIEL_IBAN }, "test-director")).rejects.toThrow(/Mandatsreferenz/);
+    await expect(createBillingParty(db, TEST_PROGRAMM, { name: "Familie Testfall", iban: "DE00 0000" }, "test-director")).rejects.toThrow(/IBAN ist ungültig/);
+    const partei = await createBillingParty(db, TEST_PROGRAMM, { name: "Familie Testfall", postalCode: "12345", directDebit: true, iban: BEISPIEL_IBAN, mandateReference: "MS-0001", mandateSignedAt: new Date("2026-12-01T12:00:00Z") }, "test-director");
     expect(partei.iban).toBe("DE02120300000000202051");
     const eintrag = await db.auditLog.findFirstOrThrow({ where: { entityType: "MsBillingParty", entityId: partei.id } });
     expect(eintrag.changeDiffJson).not.toContain("DE02");
@@ -53,7 +56,7 @@ describe("Musikschule: Stammdaten", () => {
 
   it("ordnet Schülern einen Rechnungsempfänger zu und schützt verwendete Empfänger", async () => {
     const schueler = await testSchueler("Jonas");
-    const partei = await createBillingParty(db, RIDGELINE_PROGRAM_ID, { name: "Eltern Jonas" }, "test-director");
+    const partei = await createBillingParty(db, TEST_PROGRAMM, { name: "Eltern Jonas" }, "test-director");
     await assignBillingParty(db, schueler.id, partei.id, "test-director");
     expect((await db.msStudentBilling.findUniqueOrThrow({ where: { studentPersonId: schueler.id } })).billingPartyId).toBe(partei.id);
     await expect(db.msBillingParty.delete({ where: { id: partei.id } })).rejects.toThrow();
@@ -76,11 +79,11 @@ describe("Musikschule: Stammdaten", () => {
   });
 
   it("verwaltet Unterrichtsorte und Fächer", async () => {
-    await expect(createLocation(db, RIDGELINE_PROGRAM_ID, { name: "Irgendwo", kind: "MOND" }, "test-director")).rejects.toThrow(/Art des Unterrichtsorts/);
-    const ort = await createLocation(db, RIDGELINE_PROGRAM_ID, { name: "Hausbesuch Testfall", kind: "HOME_VISIT", postalCode: "12345", distanceKm: 7.26 }, "test-director");
+    await expect(createLocation(db, TEST_PROGRAMM, { name: "Irgendwo", kind: "MOND" }, "test-director")).rejects.toThrow(/Art des Unterrichtsorts/);
+    const ort = await createLocation(db, TEST_PROGRAMM, { name: "Hausbesuch Testfall", kind: "HOME_VISIT", postalCode: "12345", distanceKm: 7.26 }, "test-director");
     expect(ort.distanceKm).toBe(7.3);
-    const fach = await createSubject(db, RIDGELINE_PROGRAM_ID, "Klavier", "test-director");
-    await expect(createSubject(db, RIDGELINE_PROGRAM_ID, " Klavier ", "test-director")).rejects.toThrow(/gibt es schon/);
+    const fach = await createSubject(db, TEST_PROGRAMM, "Klavier", "test-director");
+    await expect(createSubject(db, TEST_PROGRAMM, " Klavier ", "test-director")).rejects.toThrow(/gibt es schon/);
     expect((await setSubjectActive(db, fach.id, false, "test-director")).active).toBe(false);
   });
 });
