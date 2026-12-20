@@ -19,6 +19,14 @@ Danach jedes Mal:
 - Beim allerersten Start legst du dein Konto an (Passwort mit mindestens 12 Zeichen). „Leeres Programm“ wählen, nicht die Demo.
 - Zum Beenden das Terminal-Fenster schließen.
 
+### Auf iPhone und iPad (im WLAN zu Hause)
+
+- Auf dem Mac statt dessen **`start-musikschule-wlan.command`** doppelklicken.
+- Das Terminal zeigt eine Adresse wie `http://Karstens-MacBook.local:3000`. Diese in Safari auf iPhone oder iPad öffnen.
+- In Safari Teilen-Symbol → **„Zum Home-Bildschirm“**. Dann startet die Musikschule wie eine App.
+- Der Mac muss dafür eingeschaltet sein und die App laufen. Beim ersten Start fragt macOS, ob eingehende Verbindungen erlaubt werden: „Erlauben“.
+- Die Verbindung im WLAN ist nicht zusätzlich verschlüsselt (http). Nur im eigenen, mit Passwort geschützten WLAN nutzen. Unterwegs-Zugriff folgt später (Phase 8).
+
 Falls macOS das Skript blockiert: Rechtsklick → „Öffnen“.
 
 ## Wo liegen die Daten?
@@ -49,7 +57,7 @@ npm test         # Unit-Tests mit erfundenen Demodaten
 | Phase | Inhalt |
 | --- | --- |
 | 0 | Eigene Identität, lokaler Start ✅ |
-| 1 | Deutsche Oberfläche, Euro, deutsches Datumsformat |
+| 1 | Deutsche Oberfläche, Euro, deutsches Datumsformat, iPhone/iPad im WLAN ✅ |
 | 2 | Stammdaten: Adressen, Rechnungsempfänger, Unterrichtsorte |
 | 3 | Unterricht: Tarife, Verträge, Stundenplan, Ferien, Ausfälle |
 | 4 | Abrechnung: Rechnungen (GoBD), SEPA, Mahnungen |

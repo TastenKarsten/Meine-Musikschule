@@ -15,10 +15,20 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `scripts/audit-release.mjs`: neue App-Kennung
 - `README.md` neu (Deutsch); das Original liegt unter `docs/README.band-office.md`
 - `NOTICE`: Abschnitt zur Mobilen Musikschule ergänzt
-- `start-musikschule.command`: Startskript für den Mac
+- `start-musikschule.command`, `start-musikschule-wlan.command`, `scripts/musikschule-start.sh`: Startskripte für den Mac
 
 ## Phase 1 – Eindeutschung
 
 - `src/lib/format.ts`: Datum, Uhrzeit und Beträge im deutschen Format, Währung Euro
 - Oberflächentexte in `src/app/` und `src/components/` ins Deutsche übersetzt
-- Nicht benötigte Bereiche (Uniformen, CutTime-Import, Eltern-Portal) aus der Navigation ausgeblendet, nicht gelöscht
+- `src/lib/format.ts`: deutsche Bezeichnungen für alle Statuswerte
+- `src/lib/agreement.ts`: deutscher Standardtext für den Leihvertrag
+- `src/musikschule/config.ts` (neu): Schalter für ausgeblendete Bereiche. CutTime-Import und Jahreswechsel sind ausgeblendet, nicht gelöscht
+- `tests/*.test.ts`: Erwartete Meldungen auf Deutsch, README-Prüfung auf `docs/README.band-office.md`
+
+## Zugriff von iPhone und iPad
+
+- `src/app/manifest.ts` (neu), `public/brand/musikschule-*.png`: Web-App-Manifest und Symbole für den Home-Bildschirm
+- `src/app/layout.tsx`: Viewport und Apple-Web-App-Angaben
+- `src/proxy.ts`: Manifest ohne Anmeldung abrufbar
+- `src/lib/auth.ts`: Mit `MUSIKSCHULE_WLAN_HTTP=1` funktioniert die Anmeldung auch über http im Heim-WLAN
