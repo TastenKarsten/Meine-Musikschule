@@ -1170,3 +1170,6 @@ textarea { resize: vertical; }
   .attendance-row { grid-template-columns: 1fr; gap: 8px; padding: 12px; }
   .attendance-options { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Musikschule: Reiter auf der Stammdaten-Seite */
+.ms-tabs { display: flex; flex-wrap: wrap; gap: 8px; }

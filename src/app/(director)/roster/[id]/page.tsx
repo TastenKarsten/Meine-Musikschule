@@ -12,6 +12,7 @@ import { PersonClassificationType, PersonStatus } from "@/generated/prisma/clien
 import { getDb } from "@/lib/db";
 import { assetName, formatDate, formatFinancialAmount, titleCase } from "@/lib/format";
 import { hasPermission, requireUser } from "@/lib/auth";
+import { PersonMusikschulePanel } from "@/musikschule/components/person-musikschule-panel";
 
 export default async function PersonDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ success?: string; error?: string }> }) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, requireUser()]);
@@ -75,9 +76,9 @@ export default async function PersonDetailPage({ params, searchParams }: { param
     value: candidate.id,
     label: `${candidate.lastName}, ${candidate.firstName}`,
     meta: [
-      `Grade ${candidate.studentProfile!.grade}`,
+      `Klassenstufe ${candidate.studentProfile!.grade}`,
       candidate.studentProfile!.schoolStudentId ? `ID ${candidate.studentProfile!.schoolStudentId}` : "Keine Schülernummer",
-      candidate.studentGuardianLinks.length ? `${candidate.studentGuardianLinks.length} guardian${candidate.studentGuardianLinks.length === 1 ? "" : "s"} linked` : "Keine Erziehungsberechtigten verknüpft",
+      candidate.studentGuardianLinks.length ? `${candidate.studentGuardianLinks.length} Erziehungsberechtigte verknüpft` : "Keine Erziehungsberechtigten verknüpft",
     ].join(" · "),
   }));
 
@@ -88,14 +89,16 @@ export default async function PersonDetailPage({ params, searchParams }: { param
     <div className="detail-grid">
       <section className="detail-main">
         {isStudent && canViewFinancials ? <div className="account-callout"><div><span className="asset-icon"><WalletCards size={17} /></span><span><small>Schülerkonto</small><strong className={financialBalance! > 0.004 ? "balance-due" : financialBalance! < -0.004 ? "balance-credit" : "balance-settled"}>{formatFinancialAmount(financialBalance)}</strong></span></div><Link className="button secondary" href={`/financials/${person.id}`}>Kontoauszug öffnen</Link></div> : null}
-        <div className="section-heading"><div><h2>Aktueller Bestand</h2><p>{current.length} assets assigned</p></div>{canAssign ? <Link className="button primary" href={`/checkout?person=${person.id}`}><ClipboardPlus size={16} />Gegenstand verleihen</Link> : null}</div>
+        {/* Musikschule: Anschrift, Einwilligungen und Rechnungsempfänger */}
+        <PersonMusikschulePanel personId={person.id} isStudent={isStudent} canViewContact={canViewContactDetails} canManagePeople={canManagePeople} canViewFinancials={canViewFinancials} canManageFinancials={hasPermission(user, "MANAGE_FINANCIALS")} />
+        <div className="section-heading top-gap"><div><h2>Aktueller Bestand</h2><p>{current.length} Gegenstände verliehen</p></div>{canAssign ? <Link className="button primary" href={`/checkout?person=${person.id}`}><ClipboardPlus size={16} />Gegenstand verleihen</Link> : null}</div>
         {current.length ? <div className="item-stack">{current.map((assignment) => <article className="inventory-item" key={assignment.id}><Link href={`/assets/${assignment.assetId}`} className="inventory-identity"><span className="asset-icon">{assignment.asset.category[0]}</span><span><strong>{assignment.asset.schoolAssetTag}</strong><small>{assetName(assignment.asset)}{assignment.group ? ` · ${assignment.group.name}` : ""}</small></span></Link><div className="inventory-facts"><span>Out {formatDate(assignment.checkedOutAt)}</span><span>Due {formatDate(assignment.expectedReturnAt)}</span></div><div className="inventory-actions"><Link className="button small ghost" href={`/agreements/${assignment.id}`}>Leihvertrag drucken</Link>{assignment.agreementOnFile ? <StatusPill value="agreement filed" /> : canAssign ? <form action={updateAgreementAction}><input type="hidden" name="assignmentId" value={assignment.id} /><input type="hidden" name="returnTo" value={`/roster/${person.id}`} /><button className="button small secondary" type="submit">Leihvertrag als vorliegend markieren</button></form> : <StatusPill value="agreement missing" />}{canAssign ? <Link className="button small ghost" href={`/checkin?assignment=${assignment.id}`}>Zurücknehmen</Link> : null}</div></article>)}</div> : <div className="panel-empty bordered">Zurzeit nichts verliehen.</div>}
 
         <div className="section-heading top-gap"><div><h2>Zuordnungen</h2><p>Eine Person kann mehrere Rollen in der Musikschule haben</p></div></div>
         <div className="pill-row">{person.classifications.map(({ classification }) => <StatusPill key={classification} value={classification} />)}</div>
         {canManagePeople && missingClassifications.length ? <form action={addPersonClassificationAction} className="inline-form top-gap"><input type="hidden" name="personId" value={person.id} /><select name="classification" required defaultValue=""><option value="" disabled>Zuordnung hinzufügen</option>{missingClassifications.map((classification) => <option key={classification} value={classification}>{titleCase(classification)}</option>)}</select><input name="grade" type="number" min="1" max="12" placeholder="Klassenstufe (bei Schülern)" /><input name="schoolStudentId" placeholder="Optionale Schülernummer" /><button className="button secondary" type="submit"><Plus size={16} />Hinzufügen</button></form> : null}
 
-        <div className="section-heading top-gap"><div><h2>Gruppen</h2><p>{activeMemberships.length} active memberships</p></div></div>
+        <div className="section-heading top-gap"><div><h2>Gruppen</h2><p>{activeMemberships.length} aktive Mitgliedschaften</p></div></div>
         <div className="item-stack">{activeMemberships.map((membership) => <article className="membership-row" key={membership.id}><Link href={`/groups/${membership.groupId}`}><strong>{membership.group.name}</strong><small>{titleCase(membership.group.kind)}{membership.roleLabel ? ` · ${membership.roleLabel}` : ""}</small></Link>{canManageGroups ? <form action={endGroupMembershipAction}><input type="hidden" name="id" value={membership.id} /><input type="hidden" name="returnTo" value={`/roster/${person.id}`} /><button className="button small ghost" type="submit">Mitgliedschaft beenden</button></form> : null}</article>)}</div>
         {canManageGroups ? <form action={addGroupMembershipAction} className="inline-form top-gap"><input type="hidden" name="personId" value={person.id} /><input type="hidden" name="returnTo" value={`/roster/${person.id}`} /><select name="groupId" required defaultValue=""><option value="" disabled>Zur Gruppe hinzufügen</option>{groups.filter((group) => !activeMemberships.some((membership) => membership.groupId === group.id)).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select><input name="roleLabel" placeholder="Optionale Rolle" /><button className="button secondary" type="submit"><UsersRound size={16} />Hinzufügen</button></form> : null}
 

@@ -23,6 +23,7 @@ import {
   Files,
   CalendarDays,
   FlaskConical,
+  Database,
 } from "lucide-react";
 import { logoutAction } from "@/app/auth-actions";
 import { BrandMark } from "@/components/brand-mark";
@@ -47,6 +48,7 @@ const navigation = [
 ];
 
 const administration = [
+  { href: "/stammdaten", label: "Stammdaten", icon: Database, permissions: ["VIEW_FINANCIALS", "MANAGE_SETTINGS"] as Permission[] }, // Musikschule
   { href: "/import", label: "Import", icon: FileUp, permissions: ["MANAGE_PEOPLE", "MANAGE_INVENTORY"] as Permission[] },
   { href: "/rollover", label: "Jahreswechsel", icon: ArchiveRestore, permissions: ["ROLLOVER"] as Permission[] },
   { href: "/settings", label: "Einstellungen", icon: Settings, permissions: ["MANAGE_SETTINGS", "MANAGE_USERS"] as Permission[] },
