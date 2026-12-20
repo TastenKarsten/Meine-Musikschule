@@ -40,19 +40,19 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="content">
-      <PageHeader eyebrow={new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(new Date())} title="Heute" description="Was in deiner Musikschule gerade ansteht." actions={canManageAssignments ? <Link className="button primary" href="/checkout"><ClipboardCheck size={17} />Verleih starten</Link> : undefined} />
+      <PageHeader eyebrow={new Intl.DateTimeFormat("de-DE", { weekday: "long", month: "long", day: "numeric" }).format(new Date())} title="Heute" description="Was in deiner Musikschule gerade ansteht." actions={canManageAssignments ? <Link className="button primary" href="/checkout"><ClipboardCheck size={17} />Verleih starten</Link> : undefined} />
       <FlashMessage {...params} />
       <section className="metric-strip" aria-label="Inventarübersicht">
-        <div><span>Verliehene Gegenstände</span><strong>{value?.assignedAssetCount ?? 0}</strong><small>of {value?.assetCount ?? 0} total</small></div>
-        <div><span>Wert der verliehenen Gegenstände</span><strong>{formatMoney(value?.assignedOutValue ?? 0)}</strong><small>{formatMoney(value?.totalFleetValue ?? 0)} fleet value</small></div>
-        <div><span>Offene Reparaturen</span><strong>{repairs.length}</strong><small>{repairs.filter((repair) => daysSince(repair.openedAt) > 30).length} open over 30 days</small></div>
+        <div><span>Verliehene Gegenstände</span><strong>{value?.assignedAssetCount ?? 0}</strong><small>von {value?.assetCount ?? 0} insgesamt</small></div>
+        <div><span>Wert der verliehenen Gegenstände</span><strong>{formatMoney(value?.assignedOutValue ?? 0)}</strong><small>{formatMoney(value?.totalFleetValue ?? 0)} Gesamtwert</small></div>
+        <div><span>Offene Reparaturen</span><strong>{repairs.length}</strong><small>{repairs.filter((repair) => daysSince(repair.openedAt) > 30).length} länger als 30 Tage offen</small></div>
         <div><span>Ohne Ausleihe</span><strong>{withoutAssets}</strong><small>aktive Schüler</small></div>
       </section>
 
       <div className="dashboard-grid">
         {canViewEvents ? <section className="work-panel span-2">
           <div className="panel-heading"><div><span className="panel-icon"><CalendarDays size={17} /></span><h2>Anstehende Termine</h2></div><Link href="/events">Kalender öffnen <ArrowRight size={15} /></Link></div>
-          {upcomingEvents.length ? <div className="record-list">{upcomingEvents.map((event) => <Link className="record-row" href={`/events/${event.id}`} key={event.id}><div><strong>{event.name}</strong><span>{event.location || "Ort fehlt"} · {event.participants.length} rostered</span></div><div className="record-meta"><strong>{formatShortDate(event.startsAt)}</strong><span>{event.startsAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</span></div></Link>)}</div> : <p className="panel-empty">Keine anstehenden Termine.</p>}
+          {upcomingEvents.length ? <div className="record-list">{upcomingEvents.map((event) => <Link className="record-row" href={`/events/${event.id}`} key={event.id}><div><strong>{event.name}</strong><span>{event.location || "Ort fehlt"} · {event.participants.length} rostered</span></div><div className="record-meta"><strong>{formatShortDate(event.startsAt)}</strong><span>{event.startsAt.toLocaleTimeString("de-DE", { hour: "numeric", minute: "2-digit" })}</span></div></Link>)}</div> : <p className="panel-empty">Keine anstehenden Termine.</p>}
         </section> : null}
 
         <section className="work-panel span-2">

@@ -68,7 +68,7 @@ export default async function PersonDetailPage({ params, searchParams }: { param
       candidate.email || "Keine E-Mail",
       candidate.phone || "Kein Telefon",
       candidate.classifications.map(({ classification }) => titleCase(classification)).join(", "),
-      candidate.guardianLinks.length ? `Linked to ${candidate.guardianLinks.map((link) => `${link.student.firstName} ${link.student.lastName}`).join(", ")}` : "Keine Schüler verknüpft",
+      candidate.guardianLinks.length ? `Verknüpft mit ${candidate.guardianLinks.map((link) => `${link.student.firstName} ${link.student.lastName}`).join(", ")}` : "Keine Schüler verknüpft",
     ].join(" · "),
   }));
   const studentOptions = studentCandidates.filter((candidate) => !linkedStudentIds.has(candidate.id)).map((candidate) => ({

@@ -30,7 +30,7 @@ export default async function ComposeEmailPage({ searchParams }: { searchParams:
 
   return <main className="content narrow-content compose-content">
     <Link className="back-link" href="/communications"><ArrowLeft size={15} />Kommunikation</Link>
-    <PageHeader eyebrow={`Current period · ${operatingPeriod.label}`} title="E-Mail verfassen" description="Nachricht verfassen und vor dem Versand eine prüfbare Empfängerliste festlegen." icon={MailPlus} />
+    <PageHeader eyebrow={`Aktueller Zeitraum · ${operatingPeriod.label}`} title="E-Mail verfassen" description="Nachricht verfassen und vor dem Versand eine prüfbare Empfängerliste festlegen." icon={MailPlus} />
     <FlashMessage {...params} />
     <form action={createAnnouncementAction} className="compose-form">
       <section className="compose-section"><div className="section-heading"><div><h2>Nachricht</h2><p>Antworten gehen an das verbundene Sammelpostfach.</p></div></div><div className="form-grid"><Field label="Betreff" wide><input name="subject" required maxLength={200} defaultValue={template?.subject || ""} /></Field><Field label="Nachricht" wide><textarea name="body" rows={12} required maxLength={50000} defaultValue={template?.body || ""} /></Field><Field label="Anhänge" hint="Bis zu 5 Dateien und 10 MB insgesamt." wide><span className="file-control"><Paperclip size={17} /><input name="attachments" type="file" multiple /></span></Field></div></section>

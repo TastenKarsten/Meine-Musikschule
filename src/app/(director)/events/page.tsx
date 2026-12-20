@@ -90,7 +90,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             {events.map((event) => {
               const recorded = event.participants.filter((participant) => participant.attendance?.status !== "NOT_RECORDED").length;
               return <Link className="event-list-row" href={`/events/${event.id}`} key={event.id}>
-                <time><strong>{event.startsAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</strong><span>{event.startsAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</span></time>
+                <time><strong>{event.startsAt.toLocaleDateString("de-DE", { month: "short", day: "numeric" })}</strong><span>{event.startsAt.toLocaleTimeString("de-DE", { hour: "numeric", minute: "2-digit" })}</span></time>
                 <div><strong>{event.name}</strong><span>{event.location ? <><MapPin size={13} />{event.location}</> : "Ort fehlt"}{event.series ? ` · ${event.series.name}` : ""}</span></div>
                 <div className="event-list-meta"><StatusPill value={event.status} /><span><UsersRound size={13} />{event.participants.length}</span>{event.attendanceEnabled ? <small>{recorded}/{event.participants.length} attendance</small> : null}</div>
               </Link>;

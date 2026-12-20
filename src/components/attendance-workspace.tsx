@@ -43,7 +43,7 @@ export function AttendanceWorkspace({ eventId, rows }: { eventId: string; rows: 
         {visibleRows.map((row) => (
           <section className="attendance-row" key={row.participantId}>
             <div className="attendance-person"><strong>{row.name}</strong><span>{row.grade ? `Grade ${row.grade}` : "Kontakt der Musikschule"}{row.groups ? ` · ${row.groups}` : ""}</span></div>
-            <div className="attendance-options" role="radiogroup" aria-label={`Attendance for ${row.name}`}>
+            <div className="attendance-options" role="radiogroup" aria-label={`Anwesenheit von ${row.name}`}>
               {statuses.map((status) => (
                 <label key={status.value} className={values[row.participantId] === status.value ? `selected ${status.value.toLowerCase()}` : ""}>
                   <input

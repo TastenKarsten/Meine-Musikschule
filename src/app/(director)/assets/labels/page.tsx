@@ -22,7 +22,7 @@ export default async function AssetLabelsPage({ searchParams }: { searchParams: 
 
   return <main className="content label-page">
     <Link className="back-link no-print" href="/assets"><ArrowLeft size={16} />Inventar</Link>
-    <PageHeader eyebrow="Inventar" title="Inventaretiketten drucken" description={`${labelAssets.length} tagged assets available`} icon={Tags} />
+    <PageHeader eyebrow="Inventar" title="Inventaretiketten drucken" description={`${labelAssets.length} Gegenstände mit Inventarnummer`} icon={Tags} />
     <AssetLabelWorkspace assets={labelAssets} initialAssetId={initialAssetId} />
   </main>;
 }

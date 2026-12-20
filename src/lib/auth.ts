@@ -74,7 +74,7 @@ export async function createSession(userId: string) {
   const expiresAt = new Date(Date.now() + IDLE_TIMEOUT_MS);
   await getDb().session.create({ data: { id: randomUUID(), userId, tokenHash: hashToken(token), expiresAt } });
   const store = await cookies();
-  store.set(COOKIE_NAME, token, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/", expires: new Date(Date.now() + COOKIE_LIFETIME_MS) });
+  store.set(COOKIE_NAME, token, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" && process.env.MUSIKSCHULE_WLAN_HTTP !== "1" /* Musikschule: Zugriff von iPhone/iPad im Heim-WLAN über http */, path: "/", expires: new Date(Date.now() + COOKIE_LIFETIME_MS) });
 }
 
 export async function authenticate(username: string, password: string) {

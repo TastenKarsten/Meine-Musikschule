@@ -69,7 +69,7 @@ export function AssetLabelWorkspace({ assets, initialAssetId }: { assets: LabelA
           <button className="button primary" disabled={selectedAssets.length === 0 || duplicateTags.length > 0} type="button" onClick={() => window.print()}><Printer size={16} />Etiketten drucken</button>
         </div>
       </div>
-      {duplicateTags.length > 0 ? <p className="inline-error no-print" role="alert">Duplicate asset tags must be corrected before printing: {duplicateTags.join(", ")}</p> : null}
+      {duplicateTags.length > 0 ? <p className="inline-error no-print" role="alert">Doppelte Inventarnummern vor dem Drucken korrigieren: {duplicateTags.join(", ")}</p> : null}
       {pages.length > 0 ? <div className="label-pages">{pages.map((pageAssets, pageIndex) => <div className="label-sheet" data-layout={layout} key={`${layout}-${pageIndex}`}>{pageAssets.map((asset) => <AssetLabelCard asset={asset} format={format} key={asset.id} />)}</div>)}</div> : <div className="label-empty"><QrCode size={28} /><strong>Keine Etiketten gewählt</strong><span>Inventareinträge für einen Etikettenbogen wählen.</span></div>}
     </section>
   </div>;

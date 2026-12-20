@@ -73,11 +73,11 @@ export function AssetScanner({
     }
     const matches = records.filter((record) => record.codes.some((candidate) => normalizeAssetCode(candidate) === code));
     if (matches.length === 0) {
-      setError(`No inventory record matches ${rawValue.trim()}.`);
+      setError(`Kein Inventareintrag passt zu ${rawValue.trim()}.`);
       return false;
     }
     if (matches.length > 1) {
-      setError(`More than one inventory record matches ${rawValue.trim()}. Search manually to choose the correct asset.`);
+      setError(`Mehrere Inventareinträge passen zu ${rawValue.trim()}. Bitte von Hand suchen und den richtigen Gegenstand wählen.`);
       return false;
     }
     const record = matches[0];

@@ -27,6 +27,8 @@ import {
 import { logoutAction } from "@/app/auth-actions";
 import { BrandMark } from "@/components/brand-mark";
 import type { Permission } from "@/lib/auth";
+import { MUSIKSCHULE_MODULE } from "@/musikschule/config";
+import { titleCase } from "@/lib/format";
 
 const navigation = [
   { href: "/today", label: "Heute", icon: Gauge },
@@ -68,7 +70,7 @@ function NavLink({ href, label, icon: Icon }: { href: string; label: string; ico
 
 export function AppShell({ children, programName, username, role, permissions, isDemo = false }: { children: React.ReactNode; programName: string; username: string; role: string; permissions: Permission[]; isDemo?: boolean }) {
   const allowedNavigation = navigation.filter((item) => !item.permissions || item.permissions.some((permission) => permissions.includes(permission)));
-  const allowedAdministration = administration.filter((item) => item.permissions.some((permission) => permissions.includes(permission)));
+  const allowedAdministration = administration.filter((item) => (MUSIKSCHULE_MODULE.rollover || item.href !== "/rollover") && item.permissions.some((permission) => permissions.includes(permission)));
   const [canExitDemo, setCanExitDemo] = useState(false);
   const [exitingDemo, setExitingDemo] = useState(false);
 
@@ -112,7 +114,7 @@ export function AppShell({ children, programName, username, role, permissions, i
         </nav>
         <div className="sidebar-footer">
           <span className="connection-dot" />
-          <div><strong>{username}</strong><small>{role.replaceAll("_", " ").toLowerCase()}</small></div>
+          <div><strong>{username}</strong><small>{titleCase(role)}</small></div>
           <form action={logoutAction}><button type="submit" aria-label="Abmelden" title="Abmelden"><LogOut size={16} /></button></form>
         </div>
       </aside>

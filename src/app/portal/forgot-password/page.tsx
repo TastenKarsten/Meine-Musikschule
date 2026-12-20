@@ -23,7 +23,7 @@ export default async function ForgotPortalPasswordPage({
         <Field label="E-Mail"><input name="email" type="email" autoComplete="email" required autoFocus /></Field>
         <SubmitButton><ShieldCheck size={16} />Email reset code</SubmitButton>
       </form>
-      <div className="auth-links"><Link href="/portal/reset-password">I already have a code</Link><Link href="/portal/login">Back to portal sign in</Link></div>
+      <div className="auth-links"><Link href="/portal/reset-password">I already have a code</Link><Link href="/portal/login">Zurück zur Portal-Anmeldung</Link></div>
     </section>
   </main>;
 }

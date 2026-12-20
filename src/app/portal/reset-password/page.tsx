@@ -25,7 +25,7 @@ export default async function ResetPortalPasswordPage({
         <Field label="Passwort bestätigen"><input name="confirmation" type="password" minLength={12} autoComplete="new-password" required /></Field>
         <SubmitButton><ShieldCheck size={16} />Update password</SubmitButton>
       </form>
-      <div className="auth-links"><Link href="/portal/forgot-password">Request another code</Link><Link href="/portal/login">Back to portal sign in</Link></div>
+      <div className="auth-links"><Link href="/portal/forgot-password">Request another code</Link><Link href="/portal/login">Zurück zur Portal-Anmeldung</Link></div>
     </section>
   </main>;
 }
