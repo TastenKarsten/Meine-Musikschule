@@ -344,6 +344,10 @@ model Program {
   msTariffs             MsTariff[]
   msContracts           MsContract[]
   msHolidays            MsHoliday[]
+  msInvoiceSettings     MsInvoiceSettings?
+  msNumberSequences     MsNumberSequence[]
+  msInvoices            MsInvoice[]
+  msDirectDebitBatches  MsDirectDebitBatch[]
 }
 
 model StaffUser {
@@ -1487,6 +1491,7 @@ model MsBillingParty {
   program          Program            @relation(fields: [programId], references: [id], onDelete: Restrict)
   person           Person?            @relation(fields: [personId], references: [id], onDelete: SetNull)
   students         MsStudentBilling[]
+  invoices         MsInvoice[]
 
   @@index([programId, active, name])
   @@index([personId])
@@ -1632,4 +1637,146 @@ model MsLessonException {
 
   @@unique([contractId, date])
   @@index([newDate])
+}
+
+// Musikschule Phase 4: Abrechnung. Beträge in Cent. Festgeschriebene Rechnungen werden nicht mehr
+// geändert (GoBD); Korrekturen nur über Stornorechnungen. Der Dienst erzwingt das.
+model MsInvoiceSettings {
+  programId           String   @id
+  issuerName          String
+  street              String?
+  postalCode          String?
+  city                String?
+  email               String?
+  phone               String?
+  website             String?
+  taxNumber           String?
+  vatId               String?
+  iban                String?
+  bic                 String?
+  bankName            String?
+  creditorId          String?
+  numberPrefix        String   @default("")
+  paymentTermDays     Int      @default(14)
+  directDebitLeadDays Int      @default(5)
+  sepaFormat          String   @default("pain.008.001.08")
+  introText           String?
+  footerText          String?
+  reminderFeeCents    Int      @default(0)
+  updatedAt           DateTime @updatedAt
+  program             Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+}
+
+model MsNumberSequence {
+  programId  String
+  year       Int
+  lastNumber Int     @default(0)
+  program    Program @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@id([programId, year])
+}
+
+model MsInvoice {
+  id                 String              @id
+  programId          String
+  number             String?
+  kind               String              @default("INVOICE")
+  status             String              @default("DRAFT")
+  billingPartyId     String
+  recipientName      String
+  recipientAddress   String
+  recipientEmail     String?
+  issueDate          DateTime?
+  serviceFrom        DateTime
+  serviceTo          DateTime
+  dueDate            DateTime?
+  totalCents         Int                 @default(0)
+  paymentMethod      String              @default("TRANSFER")
+  debtorName         String?
+  debtorIban         String?
+  mandateReference   String?
+  mandateSignedAt    DateTime?
+  cancelsInvoiceId   String?             @unique
+  directDebitBatchId String?
+  issuedAt           DateTime?
+  issuedBy           String?
+  contentHash        String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  program            Program             @relation(fields: [programId], references: [id], onDelete: Restrict)
+  billingParty       MsBillingParty      @relation(fields: [billingPartyId], references: [id], onDelete: Restrict)
+  cancels            MsInvoice?          @relation("MsInvoiceCancellation", fields: [cancelsInvoiceId], references: [id], onDelete: Restrict)
+  cancelledBy        MsInvoice?          @relation("MsInvoiceCancellation")
+  directDebitBatch   MsDirectDebitBatch? @relation(fields: [directDebitBatchId], references: [id], onDelete: Restrict)
+  lines              MsInvoiceLine[]
+  payments           MsPayment[]
+  reminders          MsReminder[]
+
+  @@unique([programId, number])
+  @@index([programId, status])
+  @@index([billingPartyId])
+}
+
+model MsInvoiceLine {
+  id              String    @id
+  invoiceId       String
+  position        Int
+  description     String
+  quantity        Float
+  unit            String
+  unitPriceCents  Int
+  totalCents      Int
+  taxRule         String
+  contractId      String?
+  studentPersonId String?
+  billingPeriod   String?
+  invoice         MsInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId, position])
+  @@index([contractId, billingPeriod])
+}
+
+model MsPayment {
+  id          String    @id
+  invoiceId   String
+  date        DateTime
+  amountCents Int
+  method      String
+  reference   String?
+  note        String?
+  createdBy   String
+  createdAt   DateTime  @default(now())
+  invoice     MsInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@index([date])
+}
+
+model MsReminder {
+  id        String    @id
+  invoiceId String
+  level     Int
+  date      DateTime
+  dueDate   DateTime
+  feeCents  Int       @default(0)
+  createdBy String
+  createdAt DateTime  @default(now())
+  invoice   MsInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@unique([invoiceId, level])
+}
+
+model MsDirectDebitBatch {
+  id             String      @id
+  programId      String
+  messageId      String      @unique
+  collectionDate DateTime
+  format         String
+  totalCents     Int
+  count          Int
+  xml            String
+  createdBy      String
+  createdAt      DateTime    @default(now())
+  program        Program     @relation(fields: [programId], references: [id], onDelete: Restrict)
+  invoices       MsInvoice[]
 }
