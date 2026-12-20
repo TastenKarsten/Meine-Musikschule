@@ -15,14 +15,14 @@ export default async function PortalLoginPage({
   const query = await searchParams;
   return <main className="auth-page">
     <section className="auth-panel">
-      <div className="auth-brand"><span><BrandMark size={42} /></span><div><strong>Band Office</strong><small>Student and guardian portal</small></div></div>
+      <div className="auth-brand"><span><BrandMark size={42} /></span><div><strong>Mobile Musikschule</strong><small>Portal für Schüler und Eltern</small></div></div>
       <div className="auth-copy"><span className="large-icon"><UsersRound size={24} /></span><h1>Program portal</h1><p>View linked student accounts, assigned property, balances, and forms.</p></div>
       {query.error ? <div className="flash flash-error">{query.error}</div> : null}
       {query.success ? <div className="flash flash-success">{query.success}</div> : null}
       <form action={portalLoginAction} className="auth-form">
-        <Field label="Email"><input name="email" type="email" autoComplete="email" required autoFocus /></Field>
-        <Field label="Password"><input name="password" type="password" autoComplete="current-password" required /></Field>
-        <SubmitButton><KeyRound size={16} />Sign in</SubmitButton>
+        <Field label="E-Mail"><input name="email" type="email" autoComplete="email" required autoFocus /></Field>
+        <Field label="Passwort"><input name="password" type="password" autoComplete="current-password" required /></Field>
+        <SubmitButton><KeyRound size={16} />Anmelden</SubmitButton>
       </form>
       <div className="auth-links"><Link href="/portal/forgot-password">Forgot or need to set your password?</Link><Link href="/login">Director and staff sign in</Link></div>
     </section>

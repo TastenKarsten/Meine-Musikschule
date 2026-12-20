@@ -15,10 +15,10 @@ type FamilyLinkManagerProps = {
 
 function RelationshipFields() {
   return <>
-    <label className="field"><span>Relationship</span><input name="relationshipLabel" placeholder="Parent, guardian, grandparent..." /></label>
+    <label className="field"><span>Beziehung</span><input name="relationshipLabel" placeholder="Mutter, Vater, Großeltern …" /></label>
     <div className="family-link-checks">
-      <label className="check-control compact"><input name="primaryContact" type="checkbox" /><span>Primary contact</span></label>
-      <label className="check-control compact"><input name="receivesCommunication" type="checkbox" defaultChecked /><span>Receives email</span></label>
+      <label className="check-control compact"><input name="primaryContact" type="checkbox" /><span>Hauptkontakt</span></label>
+      <label className="check-control compact"><input name="receivesCommunication" type="checkbox" defaultChecked /><span>Erhält E-Mails</span></label>
     </div>
   </>;
 }
@@ -31,12 +31,12 @@ export function FamilyLinkManager({ personId, kind, options, returnTo }: FamilyL
   return <section className="family-link-manager">
     <header>
       <div>
-        <strong>{isStudent ? "Add a guardian" : "Link another student"}</strong>
-        <span>{isStudent ? "Search the directory or create a guardian here. Student ID is not required." : "Search by name, grade, or student ID."}</span>
+        <strong>{isStudent ? "Erziehungsberechtigte hinzufügen" : "Weiteren Schüler verknüpfen"}</strong>
+        <span>{isStudent ? "Im Verzeichnis suchen oder hier neu anlegen. Eine Schülernummer ist nicht nötig." : "Nach Name, Klassenstufe oder Schülernummer suchen."}</span>
       </div>
-      {isStudent ? <div aria-label="Guardian link method" className="segmented-control" role="group">
-        <button aria-pressed={mode === "existing"} type="button" onClick={() => setMode("existing")}><Link2 size={15} />Existing</button>
-        <button aria-pressed={mode === "new"} type="button" onClick={() => setMode("new")}><UserPlus size={15} />New guardian</button>
+      {isStudent ? <div aria-label="Art der Verknüpfung" className="segmented-control" role="group">
+        <button aria-pressed={mode === "existing"} type="button" onClick={() => setMode("existing")}><Link2 size={15} />Vorhanden</button>
+        <button aria-pressed={mode === "new"} type="button" onClick={() => setMode("new")}><UserPlus size={15} />Neue Erziehungsberechtigte</button>
       </div> : null}
     </header>
 
@@ -45,24 +45,24 @@ export function FamilyLinkManager({ personId, kind, options, returnTo }: FamilyL
       {isStudent ? <input type="hidden" name="studentId" value={personId} /> : <input type="hidden" name="guardianId" value={personId} />}
       <SearchSelect
         name={isStudent ? "guardianId" : "studentId"}
-        label={isStudent ? "Guardian" : "Student"}
-        placeholder={isStudent ? "Search name, email, phone, or linked student" : "Search name, grade, or student ID"}
+        label={isStudent ? "Erziehungsberechtigte" : "Schüler"}
+        placeholder={isStudent ? "Name, E-Mail, Telefon oder verknüpften Schüler suchen" : "Name, Klassenstufe oder Schülernummer suchen"}
         options={options}
         onSelectionChange={setSelectedId}
       />
       <RelationshipFields />
-      <SubmitButton disabled={!selectedId}><Link2 size={16} />Save relationship</SubmitButton>
+      <SubmitButton disabled={!selectedId}><Link2 size={16} />Beziehung speichern</SubmitButton>
     </form> : <form action={createGuardianAndLinkStudentAction} className="family-link-form">
       <input type="hidden" name="studentId" value={personId} />
       <input type="hidden" name="returnTo" value={returnTo} />
       <div className="family-link-person-fields">
-        <label className="field"><span>First name</span><input name="firstName" autoComplete="given-name" required /></label>
-        <label className="field"><span>Last name</span><input name="lastName" autoComplete="family-name" required /></label>
-        <label className="field"><span>Email</span><input name="email" type="email" autoComplete="email" /></label>
-        <label className="field"><span>Phone</span><input name="phone" type="tel" autoComplete="tel" /></label>
+        <label className="field"><span>Vorname</span><input name="firstName" autoComplete="given-name" required /></label>
+        <label className="field"><span>Nachname</span><input name="lastName" autoComplete="family-name" required /></label>
+        <label className="field"><span>E-Mail</span><input name="email" type="email" autoComplete="email" /></label>
+        <label className="field"><span>Telefon</span><input name="phone" type="tel" autoComplete="tel" /></label>
       </div>
       <RelationshipFields />
-      <SubmitButton><UserPlus size={16} />Create and link guardian</SubmitButton>
+      <SubmitButton><UserPlus size={16} />Erziehungsberechtigte anlegen und verknüpfen</SubmitButton>
     </form>}
   </section>;
 }

@@ -47,24 +47,24 @@ function initialPeriod(now = new Date()) {
 
 export async function setupFirstInstallation(programName: string, username: string, password: string) {
   const db = getDb();
-  if (await db.staffUser.count()) throw new Error("The director account already exists.");
-  if (!programName.trim()) throw new Error("Program name is required.");
-  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) throw new Error("Username must be 3-40 letters, numbers, dots, dashes, or underscores.");
-  if (password.length < 12) throw new Error("Password must be at least 12 characters.");
+  if (await db.staffUser.count()) throw new Error("Das Konto der Leitung existiert bereits.");
+  if (!programName.trim()) throw new Error("Name der Musikschule fehlt.");
+  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) throw new Error("Der Benutzername muss 3–40 Zeichen lang sein: Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche.");
+  if (password.length < 12) throw new Error("Das Passwort muss mindestens 12 Zeichen haben.");
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
   return db.$transaction(async (tx) => {
-    if (await tx.staffUser.count()) throw new Error("The director account already exists.");
+    if (await tx.staffUser.count()) throw new Error("Das Konto der Leitung existiert bereits.");
     let program = await tx.program.findFirst({ orderBy: { name: "asc" } });
     if (!program) {
       const period = initialPeriod();
       program = await tx.program.create({ data: { id: randomUUID(), name: programName.trim() } });
       await tx.operatingPeriod.create({ data: { id: randomUUID(), programId: program.id, label: period.label, startsAt: period.startsAt, periodKind: "school_year" } });
-      await tx.auditLog.create({ data: { id: randomUUID(), programId: program.id, actor: username, action: "CREATE", entityType: "Program", entityId: program.id, changeSummary: "Created local Band Office program" } });
+      await tx.auditLog.create({ data: { id: randomUUID(), programId: program.id, actor: username, action: "CREATE", entityType: "Program", entityId: program.id, changeSummary: "Lokale Musikschule angelegt" } });
     }
     const person = await tx.person.create({ data: { id: randomUUID(), programId: program.id, firstName: username, lastName: "", status: PersonStatus.ACTIVE } });
     await tx.personClassification.create({ data: { personId: person.id, classification: PersonClassificationType.STAFF } });
     const user = await tx.staffUser.create({ data: { id: randomUUID(), programId: program.id, personId: person.id, username, passwordHash, role: StaffRole.DIRECTOR } });
-    await tx.auditLog.create({ data: { id: randomUUID(), programId: program.id, actor: username, action: "CREATE", entityType: "StaffUser", entityId: user.id, changeSummary: "Created initial director account" } });
+    await tx.auditLog.create({ data: { id: randomUUID(), programId: program.id, actor: username, action: "CREATE", entityType: "StaffUser", entityId: user.id, changeSummary: "Erstes Konto der Leitung angelegt" } });
     return user;
   });
 }
@@ -117,21 +117,21 @@ export async function requireApiUser() {
 
 export async function requirePermission(permission: Permission) {
   const user = await getSessionUser();
-  if (!user) throw new Error("Your session expired. Sign in and try again.");
-  if (!hasPermission(user, permission)) throw new Error("Your account does not have permission for that operation.");
+  if (!user) throw new Error("Deine Sitzung ist abgelaufen. Bitte neu anmelden.");
+  if (!hasPermission(user, permission)) throw new Error("Dein Konto hat keine Berechtigung für diesen Vorgang.");
   return user;
 }
 
 export async function createStaffAccount(input: { programId: string; personId: string; username: string; password: string; role: StaffRole }, actor: string) {
-  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(input.username)) throw new Error("Username must be 3-40 letters, numbers, dots, dashes, or underscores.");
-  if (input.password.length < 12) throw new Error("Password must be at least 12 characters.");
+  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(input.username)) throw new Error("Der Benutzername muss 3–40 Zeichen lang sein: Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche.");
+  if (input.password.length < 12) throw new Error("Das Passwort muss mindestens 12 Zeichen haben.");
   const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
   return getDb().$transaction(async (tx) => {
     const person = await tx.person.findUniqueOrThrow({ where: { id: input.personId } });
-    if (person.programId !== input.programId) throw new Error("Staff account and person must belong to one program.");
+    if (person.programId !== input.programId) throw new Error("Mitarbeiterkonto und Person müssen zur selben Musikschule gehören.");
     await tx.personClassification.upsert({ where: { personId_classification: { personId: person.id, classification: PersonClassificationType.STAFF } }, update: {}, create: { personId: person.id, classification: PersonClassificationType.STAFF } });
     const user = await tx.staffUser.create({ data: { id: randomUUID(), programId: input.programId, personId: input.personId, username: input.username, role: input.role, passwordHash } });
-    await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "CREATE", entityType: "StaffUser", entityId: user.id, changeSummary: "Created local staff account", changeDiffJson: JSON.stringify({ fields: ["personId", "username", "role"], values: "[redacted]" }) } });
+    await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "CREATE", entityType: "StaffUser", entityId: user.id, changeSummary: "Lokales Mitarbeiterkonto angelegt", changeDiffJson: JSON.stringify({ fields: ["personId", "username", "role"], values: "[redacted]" }) } });
     return user;
   });
 }
@@ -141,10 +141,10 @@ export async function updateStaffRole(userId: string, role: StaffRole, actor: st
     const existing = await tx.staffUser.findUniqueOrThrow({ where: { id: userId } });
     if (existing.role === StaffRole.DIRECTOR && role !== StaffRole.DIRECTOR) {
       const directorCount = await tx.staffUser.count({ where: { programId: existing.programId, role: StaffRole.DIRECTOR } });
-      if (directorCount <= 1) throw new Error("The final director account cannot be demoted.");
+      if (directorCount <= 1) throw new Error("Das letzte Konto der Leitung kann nicht herabgestuft werden.");
     }
     const user = await tx.staffUser.update({ where: { id: userId }, data: { role } });
-    await tx.auditLog.create({ data: { id: randomUUID(), programId: existing.programId, actor, action: "UPDATE", entityType: "StaffUser", entityId: user.id, changeSummary: "Updated staff account role", changeDiffJson: JSON.stringify({ fields: ["role"], values: "[redacted]" }) } });
+    await tx.auditLog.create({ data: { id: randomUUID(), programId: existing.programId, actor, action: "UPDATE", entityType: "StaffUser", entityId: user.id, changeSummary: "Rolle des Mitarbeiterkontos geändert", changeDiffJson: JSON.stringify({ fields: ["role"], values: "[redacted]" }) } });
     return user;
   });
 }

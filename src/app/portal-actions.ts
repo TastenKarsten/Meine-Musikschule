@@ -36,7 +36,7 @@ export async function requestPortalPasswordResetAction(formData: FormData) {
 export async function resetPortalPasswordAction(formData: FormData) {
   const password = value(formData, "password");
   const confirmation = value(formData, "confirmation");
-  if (password !== confirmation) portalRedirect("/portal/reset-password", "error", "Passwords do not match.");
+  if (password !== confirmation) portalRedirect("/portal/reset-password", "error", "Die Passwörter stimmen nicht überein.");
   try {
     await resetPortalPassword(getDb(), {
       email: value(formData, "email"),

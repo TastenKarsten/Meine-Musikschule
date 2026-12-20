@@ -86,20 +86,20 @@ export async function saveEmailConnection(db: DatabaseClient, input: {
   authUsername?: string | null;
   credentialReference?: string | null;
 }, actor: string) {
-  if (input.provider !== EmailProviderKind.SMTP) throw new CommunicationInvariantError("Google and Microsoft OAuth setup is not available in this connector yet. Choose standard SMTP.");
+  if (input.provider !== EmailProviderKind.SMTP) throw new CommunicationInvariantError("Die Anmeldung über Google oder Microsoft ist noch nicht verfügbar. Bitte normales SMTP wählen.");
   const fromAddress = normalizeEmail(input.fromAddress);
-  if (!validEmail(fromAddress)) throw new CommunicationInvariantError("Enter a valid shared-mailbox address.");
+  if (!validEmail(fromAddress)) throw new CommunicationInvariantError("Gültige Adresse des Sammelpostfachs eingeben.");
   const replyTo = input.replyTo ? normalizeEmail(input.replyTo) : null;
-  if (replyTo && !validEmail(replyTo)) throw new CommunicationInvariantError("Enter a valid reply-to address.");
-  if (!input.smtpHost?.trim()) throw new CommunicationInvariantError("SMTP host is required.");
-  if (!Number.isInteger(input.smtpPort) || input.smtpPort! < 1 || input.smtpPort! > 65535) throw new CommunicationInvariantError("SMTP port must be between 1 and 65535.");
+  if (replyTo && !validEmail(replyTo)) throw new CommunicationInvariantError("Gültige Antwortadresse eingeben.");
+  if (!input.smtpHost?.trim()) throw new CommunicationInvariantError("SMTP-Server fehlt.");
+  if (!Number.isInteger(input.smtpPort) || input.smtpPort! < 1 || input.smtpPort! > 65535) throw new CommunicationInvariantError("Der SMTP-Port muss zwischen 1 und 65535 liegen.");
   return db.$transaction(async (tx) => {
     const connection = await tx.emailConnection.upsert({
       where: { programId: input.programId },
       update: {
         provider: input.provider,
         status: EmailConnectionStatus.CONFIGURED,
-        fromName: clean(input.fromName, "Sender name", 120),
+        fromName: clean(input.fromName, "Absendername", 120),
         fromAddress,
         replyTo,
         smtpHost: input.smtpHost!.trim(),
@@ -115,7 +115,7 @@ export async function saveEmailConnection(db: DatabaseClient, input: {
         programId: input.programId,
         provider: input.provider,
         status: EmailConnectionStatus.CONFIGURED,
-        fromName: clean(input.fromName, "Sender name", 120),
+        fromName: clean(input.fromName, "Absendername", 120),
         fromAddress,
         replyTo,
         smtpHost: input.smtpHost!.trim(),
@@ -125,19 +125,19 @@ export async function saveEmailConnection(db: DatabaseClient, input: {
         credentialReference: input.credentialReference || "BANDOS_SMTP_PASSWORD",
       },
     });
-    await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "UPSERT", entityType: "EmailConnection", entityId: connection.id, changeSummary: "Updated shared mailbox connection settings", changeDiffJson: auditData(["provider", "fromName", "fromAddress", "replyTo", "smtpHost", "smtpPort", "smtpSecure", "authUsername"]) } });
+    await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "UPSERT", entityType: "EmailConnection", entityId: connection.id, changeSummary: "Einstellungen des Postfachs aktualisiert", changeDiffJson: auditData(["provider", "fromName", "fromAddress", "replyTo", "smtpHost", "smtpPort", "smtpSecure", "authUsername"]) } });
     return connection;
   });
 }
 
 export async function testEmailConnection(db: DatabaseClient, programId: string, actor: string) {
   const connection = await db.emailConnection.findUnique({ where: { programId } });
-  if (!connection) throw new CommunicationInvariantError("Save the shared mailbox settings first.");
+  if (!connection) throw new CommunicationInvariantError("Zuerst die Einstellungen des Postfachs speichern.");
   try {
     await verifyEmailConnection(connection);
     return await db.$transaction(async (tx) => {
       const verified = await tx.emailConnection.update({ where: { id: connection.id }, data: { status: EmailConnectionStatus.VERIFIED, lastVerifiedAt: new Date(), lastError: null } });
-      await tx.auditLog.create({ data: { id: randomUUID(), programId, actor, action: "VERIFY", entityType: "EmailConnection", entityId: connection.id, changeSummary: "Verified shared mailbox connection" } });
+      await tx.auditLog.create({ data: { id: randomUUID(), programId, actor, action: "VERIFY", entityType: "EmailConnection", entityId: connection.id, changeSummary: "Verbindung zum Postfach geprüft" } });
       return verified;
     });
   } catch (error) {
@@ -149,22 +149,22 @@ export async function testEmailConnection(db: DatabaseClient, programId: string,
 
 export async function saveEmailTemplate(db: DatabaseClient, input: { programId: string; name: string; subject: string; body: string }, actor: string) {
   return db.$transaction(async (tx) => {
-    const template = await tx.emailTemplate.create({ data: { id: randomUUID(), programId: input.programId, name: clean(input.name, "Template name", 120), subject: clean(input.subject, "Subject", 200), body: clean(input.body, "Message", 50_000), createdBy: actor } });
-    await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "CREATE", entityType: "EmailTemplate", entityId: template.id, changeSummary: "Created email template", changeDiffJson: auditData(["name", "subject", "body"]) } });
+    const template = await tx.emailTemplate.create({ data: { id: randomUUID(), programId: input.programId, name: clean(input.name, "Name der Vorlage", 120), subject: clean(input.subject, "Subject", 200), body: clean(input.body, "Message", 50_000), createdBy: actor } });
+    await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "CREATE", entityType: "EmailTemplate", entityId: template.id, changeSummary: "E-Mail-Vorlage angelegt", changeDiffJson: auditData(["name", "subject", "body"]) } });
     return template;
   });
 }
 
 export async function updateEmailContactState(db: DatabaseClient, input: { programId: string; email: string; status: EmailContactStatus; reason?: string | null }, actor: string) {
   const emailNormalized = normalizeEmail(input.email);
-  if (!validEmail(emailNormalized)) throw new CommunicationInvariantError("Enter a valid email address.");
+  if (!validEmail(emailNormalized)) throw new CommunicationInvariantError("Gültige E-Mail-Adresse eingeben.");
   return db.$transaction(async (tx) => {
     const state = await tx.emailContactState.upsert({
       where: { programId_emailNormalized: { programId: input.programId, emailNormalized } },
       update: { status: input.status, reason: input.reason?.trim() || null, updatedBy: actor },
       create: { id: randomUUID(), programId: input.programId, emailNormalized, status: input.status, reason: input.reason?.trim() || null, updatedBy: actor },
     });
-    await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "UPDATE", entityType: "EmailContactState", entityId: state.id, changeSummary: "Updated email contact state", changeDiffJson: auditData(["emailNormalized", "status", "reason"]) } });
+    await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "UPDATE", entityType: "EmailContactState", entityId: state.id, changeSummary: "Status des E-Mail-Kontakts aktualisiert", changeDiffJson: auditData(["emailNormalized", "status", "reason"]) } });
     return state;
   });
 }
@@ -193,7 +193,7 @@ async function basePeople(tx: TransactionClient, programId: string, target: Audi
     const person = await tx.person.findFirst({ where: { id: target.personId, programId, status: active }, include: { studentProfile: true } });
     return person ? [person] : [];
   }
-  throw new CommunicationInvariantError("An audience target is incomplete.");
+  throw new CommunicationInvariantError("Eine Empfängergruppe ist unvollständig.");
 }
 
 function targetLabel(target: AudienceTargetInput, people: unknown[]) {
@@ -282,11 +282,11 @@ function validateTarget(target: AudienceTargetInput) {
 }
 
 export async function createAnnouncementInTransaction(tx: TransactionClient, input: CreateAnnouncementInput, actor: string) {
-  if (!input.targets.length || input.targets.some((target) => !validateTarget(target))) throw new CommunicationInvariantError("Choose at least one complete audience target.");
-  if (input.attachments.length > 5) throw new CommunicationInvariantError("An announcement can include at most five attachments.");
+  if (!input.targets.length || input.targets.some((target) => !validateTarget(target))) throw new CommunicationInvariantError("Mindestens eine vollständige Empfängergruppe wählen.");
+  if (input.attachments.length > 5) throw new CommunicationInvariantError("Eine Rundmail kann höchstens fünf Anhänge haben.");
   const totalBytes = input.attachments.reduce((total, attachment) => total + attachment.content.byteLength, 0);
-  if (totalBytes > 10 * 1024 * 1024) throw new CommunicationInvariantError("Attachments cannot exceed 10 MB total.");
-  if (input.scheduledAt && input.scheduledAt.getTime() <= Date.now() + 60_000) throw new CommunicationInvariantError("Scheduled delivery must be at least one minute in the future.");
+  if (totalBytes > 10 * 1024 * 1024) throw new CommunicationInvariantError("Anhänge dürfen zusammen höchstens 10 MB groß sein.");
+  if (input.scheduledAt && input.scheduledAt.getTime() <= Date.now() + 60_000) throw new CommunicationInvariantError("Der geplante Versand muss mindestens eine Minute in der Zukunft liegen.");
   const connection = await tx.emailConnection.findUnique({ where: { programId: input.programId } });
   const announcement = await tx.announcement.create({ data: {
     id: randomUUID(),
@@ -301,14 +301,14 @@ export async function createAnnouncementInTransaction(tx: TransactionClient, inp
   } });
   await tx.announcementAudienceTarget.createMany({ data: input.targets.map((target) => ({ id: randomUUID(), announcementId: announcement.id, ...target })) });
   for (const attachment of input.attachments) {
-    const fileName = clean(attachment.fileName.replaceAll("/", "-").replaceAll("\\", "-"), "Attachment filename", 200);
+    const fileName = clean(attachment.fileName.replaceAll("/", "-").replaceAll("\\", "-"), "Dateiname des Anhangs", 200);
     if (!attachment.content.byteLength) throw new CommunicationInvariantError(`${fileName} is empty.`);
     await tx.announcementAttachment.create({ data: { id: randomUUID(), announcementId: announcement.id, fileName, mimeType: attachment.mimeType || "application/octet-stream", byteSize: attachment.content.byteLength, sha256: createHash("sha256").update(attachment.content).digest("hex"), content: Uint8Array.from(attachment.content) } });
   }
   await replaceAudienceSnapshot(tx, announcement.id, input.programId, input.targets);
   await tx.announcement.update({ where: { id: announcement.id }, data: { audienceResolvedAt: new Date() } });
   if (input.scheduledAt) await tx.communicationJob.create({ data: { id: randomUUID(), announcementId: announcement.id, runAt: input.scheduledAt, idempotencyKey: `announcement:${announcement.id}:scheduled` } });
-  await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "CREATE", entityType: "Announcement", entityId: announcement.id, changeSummary: input.scheduledAt ? "Created scheduled email announcement" : "Created email announcement with audience snapshot", changeDiffJson: auditData(["subject", "body", "scheduledAt", "audienceTargets", "attachments"]) } });
+  await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "CREATE", entityType: "Announcement", entityId: announcement.id, changeSummary: input.scheduledAt ? "Geplante Rundmail angelegt" : "Rundmail mit Empfängerliste angelegt", changeDiffJson: auditData(["subject", "body", "scheduledAt", "audienceTargets", "attachments"]) } });
   return announcement;
 }
 
@@ -324,18 +324,18 @@ export async function updateAnnouncement(db: DatabaseClient, announcementId: str
   attachments: AnnouncementAttachmentInput[];
   removeAttachmentIds: string[];
 }, actor: string) {
-  if (!input.targets.length || input.targets.some((target) => !validateTarget(target))) throw new CommunicationInvariantError("Choose at least one complete audience target.");
-  if (input.scheduledAt && input.scheduledAt.getTime() <= Date.now() + 60_000) throw new CommunicationInvariantError("Scheduled delivery must be at least one minute in the future.");
+  if (!input.targets.length || input.targets.some((target) => !validateTarget(target))) throw new CommunicationInvariantError("Mindestens eine vollständige Empfängergruppe wählen.");
+  if (input.scheduledAt && input.scheduledAt.getTime() <= Date.now() + 60_000) throw new CommunicationInvariantError("Der geplante Versand muss mindestens eine Minute in der Zukunft liegen.");
   return db.$transaction(async (tx) => {
     const existing = await tx.announcement.findUnique({ where: { id: announcementId }, include: { attachments: true, recipients: { select: { attemptCount: true, status: true } } } });
-    if (!existing) throw new CommunicationInvariantError("Announcement not found.");
-    if (existing.status !== AnnouncementStatus.READY && existing.status !== AnnouncementStatus.SCHEDULED) throw new CommunicationInvariantError("Only reviewed, unsent announcements can be edited.");
-    if (existing.recipients.some((recipient) => recipient.attemptCount > 0 || recipient.status === AnnouncementRecipientStatus.SENT)) throw new CommunicationInvariantError("Delivery history exists, so this announcement is immutable.");
+    if (!existing) throw new CommunicationInvariantError("Rundmail nicht gefunden.");
+    if (existing.status !== AnnouncementStatus.READY && existing.status !== AnnouncementStatus.SCHEDULED) throw new CommunicationInvariantError("Nur geprüfte, ungesendete Rundmails können bearbeitet werden.");
+    if (existing.recipients.some((recipient) => recipient.attemptCount > 0 || recipient.status === AnnouncementRecipientStatus.SENT)) throw new CommunicationInvariantError("Es gibt bereits Versandversuche, daher kann diese Rundmail nicht mehr geändert werden.");
     const removeIds = new Set(input.removeAttachmentIds);
     const remaining = existing.attachments.filter((attachment) => !removeIds.has(attachment.id));
-    if (remaining.length + input.attachments.length > 5) throw new CommunicationInvariantError("An announcement can include at most five attachments.");
+    if (remaining.length + input.attachments.length > 5) throw new CommunicationInvariantError("Eine Rundmail kann höchstens fünf Anhänge haben.");
     const totalBytes = remaining.reduce((total, attachment) => total + attachment.byteSize, 0) + input.attachments.reduce((total, attachment) => total + attachment.content.byteLength, 0);
-    if (totalBytes > 10 * 1024 * 1024) throw new CommunicationInvariantError("Attachments cannot exceed 10 MB total.");
+    if (totalBytes > 10 * 1024 * 1024) throw new CommunicationInvariantError("Anhänge dürfen zusammen höchstens 10 MB groß sein.");
     const connection = await tx.emailConnection.findUnique({ where: { programId: existing.programId } });
     await tx.communicationJob.deleteMany({ where: { announcementId } });
     await tx.announcementRecipient.deleteMany({ where: { announcementId } });
@@ -343,7 +343,7 @@ export async function updateAnnouncement(db: DatabaseClient, announcementId: str
     if (removeIds.size) await tx.announcementAttachment.deleteMany({ where: { announcementId, id: { in: [...removeIds] } } });
     await tx.announcementAudienceTarget.createMany({ data: input.targets.map((target) => ({ id: randomUUID(), announcementId, ...target })) });
     for (const attachment of input.attachments) {
-      const fileName = clean(attachment.fileName.replaceAll("/", "-").replaceAll("\\", "-"), "Attachment filename", 200);
+      const fileName = clean(attachment.fileName.replaceAll("/", "-").replaceAll("\\", "-"), "Dateiname des Anhangs", 200);
       if (!attachment.content.byteLength) throw new CommunicationInvariantError(`${fileName} is empty.`);
       await tx.announcementAttachment.create({ data: { id: randomUUID(), announcementId, fileName, mimeType: attachment.mimeType || "application/octet-stream", byteSize: attachment.content.byteLength, sha256: createHash("sha256").update(attachment.content).digest("hex"), content: Uint8Array.from(attachment.content) } });
     }
@@ -357,7 +357,7 @@ export async function updateAnnouncement(db: DatabaseClient, announcementId: str
       audienceResolvedAt: new Date(),
     } });
     if (input.scheduledAt) await tx.communicationJob.create({ data: { id: randomUUID(), announcementId, runAt: input.scheduledAt, idempotencyKey: `announcement:${announcementId}:scheduled:${randomUUID()}` } });
-    await tx.auditLog.create({ data: { id: randomUUID(), programId: existing.programId, actor, action: "UPDATE", entityType: "Announcement", entityId: announcementId, changeSummary: "Updated unsent email announcement and replaced its audience snapshot", changeDiffJson: auditData(["subject", "body", "scheduledAt", "audienceTargets", "attachments"]) } });
+    await tx.auditLog.create({ data: { id: randomUUID(), programId: existing.programId, actor, action: "UPDATE", entityType: "Announcement", entityId: announcementId, changeSummary: "Ungesendete Rundmail aktualisiert und Empfängerliste ersetzt", changeDiffJson: auditData(["subject", "body", "scheduledAt", "audienceTargets", "attachments"]) } });
     return updated;
   });
 }
@@ -365,22 +365,22 @@ export async function updateAnnouncement(db: DatabaseClient, announcementId: str
 export async function cancelAnnouncement(db: DatabaseClient, announcementId: string, actor: string) {
   return db.$transaction(async (tx) => {
     const announcement = await tx.announcement.findUniqueOrThrow({ where: { id: announcementId } });
-    if (announcement.status === AnnouncementStatus.SENT || announcement.status === AnnouncementStatus.SENDING) throw new CommunicationInvariantError("This announcement can no longer be canceled.");
+    if (announcement.status === AnnouncementStatus.SENT || announcement.status === AnnouncementStatus.SENDING) throw new CommunicationInvariantError("Diese Rundmail kann nicht mehr abgebrochen werden.");
     const updated = await tx.announcement.update({ where: { id: announcementId }, data: { status: AnnouncementStatus.CANCELED } });
     await tx.communicationJob.updateMany({ where: { announcementId, status: { in: [CommunicationJobStatus.PENDING, CommunicationJobStatus.OVERDUE, CommunicationJobStatus.FAILED] } }, data: { status: CommunicationJobStatus.CANCELED, leaseToken: null, leaseExpiresAt: null } });
-    await tx.auditLog.create({ data: { id: randomUUID(), programId: announcement.programId, actor, action: "CANCEL", entityType: "Announcement", entityId: announcementId, changeSummary: "Canceled email announcement" } });
+    await tx.auditLog.create({ data: { id: randomUUID(), programId: announcement.programId, actor, action: "CANCEL", entityType: "Announcement", entityId: announcementId, changeSummary: "Rundmail abgebrochen" } });
     return updated;
   });
 }
 
 export async function sendAnnouncement(db: DatabaseClient, announcementId: string, actor: string) {
   const announcement = await db.announcement.findUnique({ where: { id: announcementId }, include: { emailConnection: true, attachments: true } });
-  if (!announcement) throw new CommunicationInvariantError("Announcement not found.");
-  if (announcement.status === AnnouncementStatus.SENT || announcement.status === AnnouncementStatus.CANCELED) throw new CommunicationInvariantError("This announcement cannot be sent again.");
-  if (!announcement.emailConnection || announcement.emailConnection.status !== EmailConnectionStatus.VERIFIED) throw new CommunicationInvariantError("Verify the shared mailbox connection before sending.");
-  await db.announcementRecipient.updateMany({ where: { announcementId, status: AnnouncementRecipientStatus.SENDING, lastAttemptAt: { lt: new Date(Date.now() - 5 * 60_000) } }, data: { status: AnnouncementRecipientStatus.FAILED, lastError: "The prior delivery attempt was interrupted." } });
+  if (!announcement) throw new CommunicationInvariantError("Rundmail nicht gefunden.");
+  if (announcement.status === AnnouncementStatus.SENT || announcement.status === AnnouncementStatus.CANCELED) throw new CommunicationInvariantError("Diese Rundmail kann nicht erneut gesendet werden.");
+  if (!announcement.emailConnection || announcement.emailConnection.status !== EmailConnectionStatus.VERIFIED) throw new CommunicationInvariantError("Vor dem Senden die Verbindung zum Postfach prüfen.");
+  await db.announcementRecipient.updateMany({ where: { announcementId, status: AnnouncementRecipientStatus.SENDING, lastAttemptAt: { lt: new Date(Date.now() - 5 * 60_000) } }, data: { status: AnnouncementRecipientStatus.FAILED, lastError: "Der letzte Zustellversuch wurde unterbrochen." } });
   const recipients = await db.announcementRecipient.findMany({ where: { announcementId, status: { in: [AnnouncementRecipientStatus.PENDING, AnnouncementRecipientStatus.FAILED] }, permissionResult: AnnouncementRecipientStatus.ELIGIBLE }, orderBy: { displayNameSnapshot: "asc" } });
-  if (!recipients.length) throw new CommunicationInvariantError("There are no pending eligible recipients. Review the audience preview.");
+  if (!recipients.length) throw new CommunicationInvariantError("Keine offenen, empfangsbereiten Empfänger. Bitte die Vorschau prüfen.");
   await db.announcement.update({ where: { id: announcementId }, data: { status: AnnouncementStatus.SENDING } });
   for (const recipient of recipients) {
     const attemptedAt = new Date();
@@ -420,17 +420,17 @@ export async function sendAnnouncement(db: DatabaseClient, announcementId: strin
 
 export async function confirmOverdueAnnouncement(db: DatabaseClient, announcementId: string, actor: string) {
   const job = await db.communicationJob.findFirst({ where: { announcementId, status: CommunicationJobStatus.OVERDUE } });
-  if (!job) throw new CommunicationInvariantError("This announcement is not waiting for overdue confirmation.");
+  if (!job) throw new CommunicationInvariantError("Diese Rundmail wartet nicht auf eine Bestätigung.");
   await db.$transaction([
     db.communicationJob.update({ where: { id: job.id }, data: { status: CommunicationJobStatus.PENDING, runAt: new Date(), lastError: null } }),
-    db.auditLog.create({ data: { id: randomUUID(), programId: (await db.announcement.findUniqueOrThrow({ where: { id: announcementId } })).programId, actor, action: "CONFIRM", entityType: "Announcement", entityId: announcementId, changeSummary: "Confirmed overdue scheduled email for delivery" } }),
+    db.auditLog.create({ data: { id: randomUUID(), programId: (await db.announcement.findUniqueOrThrow({ where: { id: announcementId } })).programId, actor, action: "CONFIRM", entityType: "Announcement", entityId: announcementId, changeSummary: "Überfällige geplante E-Mail zum Versand bestätigt" } }),
   ]);
 }
 
 export async function processDueCommunicationJobs(db: DatabaseClient, startedAt: Date, maxJobs = 3) {
   const now = new Date();
-  await db.communicationJob.updateMany({ where: { status: CommunicationJobStatus.LEASED, leaseExpiresAt: { lt: now } }, data: { status: CommunicationJobStatus.PENDING, leaseToken: null, leaseExpiresAt: null, lastError: "The prior worker lease expired before completion." } });
-  await db.communicationJob.updateMany({ where: { status: CommunicationJobStatus.PENDING, runAt: { lt: startedAt } }, data: { status: CommunicationJobStatus.OVERDUE, lastError: "Scheduled time passed while Band Office was not running. Staff confirmation is required." } });
+  await db.communicationJob.updateMany({ where: { status: CommunicationJobStatus.LEASED, leaseExpiresAt: { lt: now } }, data: { status: CommunicationJobStatus.PENDING, leaseToken: null, leaseExpiresAt: null, lastError: "Der Versandauftrag ist vor dem Abschluss abgelaufen." } });
+  await db.communicationJob.updateMany({ where: { status: CommunicationJobStatus.PENDING, runAt: { lt: startedAt } }, data: { status: CommunicationJobStatus.OVERDUE, lastError: "Der geplante Zeitpunkt ist verstrichen, während die Mobile Musikschule nicht lief. Bitte bestätigen." } });
   const due = await db.communicationJob.findMany({ where: { status: CommunicationJobStatus.PENDING, runAt: { lte: now } }, orderBy: { runAt: "asc" }, take: maxJobs });
   let processed = 0;
   for (const job of due) {

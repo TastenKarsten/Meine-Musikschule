@@ -11,7 +11,7 @@ import { hasPermission, requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getProgramContext } from "@/lib/program-context";
 
-export const metadata = { title: "Compose email" };
+export const metadata = { title: "E-Mail verfassen" };
 export const dynamic = "force-dynamic";
 
 const audienceClassifications = [PersonClassificationType.STUDENT, PersonClassificationType.GUARDIAN, PersonClassificationType.STAFF, PersonClassificationType.BOOSTER, PersonClassificationType.EXTERNAL];
@@ -29,20 +29,20 @@ export default async function ComposeEmailPage({ searchParams }: { searchParams:
   ]);
 
   return <main className="content narrow-content compose-content">
-    <Link className="back-link" href="/communications"><ArrowLeft size={15} />Communications</Link>
-    <PageHeader eyebrow={`Current period · ${operatingPeriod.label}`} title="Compose email" description="Build the message and freeze a reviewable audience before delivery." icon={MailPlus} />
+    <Link className="back-link" href="/communications"><ArrowLeft size={15} />Kommunikation</Link>
+    <PageHeader eyebrow={`Current period · ${operatingPeriod.label}`} title="E-Mail verfassen" description="Nachricht verfassen und vor dem Versand eine prüfbare Empfängerliste festlegen." icon={MailPlus} />
     <FlashMessage {...params} />
     <form action={createAnnouncementAction} className="compose-form">
-      <section className="compose-section"><div className="section-heading"><div><h2>Message</h2><p>Replies return to the connected shared mailbox.</p></div></div><div className="form-grid"><Field label="Subject" wide><input name="subject" required maxLength={200} defaultValue={template?.subject || ""} /></Field><Field label="Message" wide><textarea name="body" rows={12} required maxLength={50000} defaultValue={template?.body || ""} /></Field><Field label="Attachments" hint="Up to 5 files and 10 MB total." wide><span className="file-control"><Paperclip size={17} /><input name="attachments" type="file" multiple /></span></Field></div></section>
-      <section className="compose-section"><div className="section-heading"><div><h2>Audience</h2><p>Guardians are deduplicated across linked students.</p></div><UsersRound size={19} /></div>
+      <section className="compose-section"><div className="section-heading"><div><h2>Nachricht</h2><p>Antworten gehen an das verbundene Sammelpostfach.</p></div></div><div className="form-grid"><Field label="Betreff" wide><input name="subject" required maxLength={200} defaultValue={template?.subject || ""} /></Field><Field label="Nachricht" wide><textarea name="body" rows={12} required maxLength={50000} defaultValue={template?.body || ""} /></Field><Field label="Anhänge" hint="Bis zu 5 Dateien und 10 MB insgesamt." wide><span className="file-control"><Paperclip size={17} /><input name="attachments" type="file" multiple /></span></Field></div></section>
+      <section className="compose-section"><div className="section-heading"><div><h2>Empfänger</h2><p>Erziehungsberechtigte werden über verknüpfte Schüler hinweg nur einmal gezählt.</p></div><UsersRound size={19} /></div>
         <div className="audience-columns">
-          <fieldset><legend>Contact types</legend>{audienceClassifications.map((classification) => <label className="check-control compact" key={classification}><input type="checkbox" name="classificationTargets" value={classification} /><span>{classification.toLowerCase()}</span></label>)}</fieldset>
-          <fieldset><legend>Grades</legend>{gradeRows.map(({ grade }) => <div className="audience-row" key={grade}><strong>Grade {grade}</strong><label className="check-control compact"><input type="checkbox" name="gradeStudents" value={grade} /><span>Students</span></label><label className="check-control compact"><input type="checkbox" name="gradeGuardians" value={grade} /><span>Guardians</span></label></div>)}</fieldset>
-          <fieldset className="span-2"><legend>Groups and sections</legend>{groups.map((group) => <div className="audience-row group-row" key={group.id}><strong>{group.name}<small>{group.kind.toLowerCase()}</small></strong><label className="check-control compact"><input type="checkbox" name="groupMembers" value={group.id} /><span>Members</span></label><label className="check-control compact"><input type="checkbox" name="groupGuardians" value={group.id} /><span>Guardians</span></label></div>)}</fieldset>
-          <fieldset className="span-2"><legend>Selected people</legend><div className="people-check-list">{people.map((person) => <label className="check-control compact" key={person.id}><input type="checkbox" name="personIds" value={person.id} /><span><strong>{person.lastName}, {person.firstName}</strong><small>{person.classifications.map((item) => item.classification.toLowerCase()).join(", ")}{person.studentProfile ? ` · grade ${person.studentProfile.grade}` : ""}</small></span></label>)}</div></fieldset>
+          <fieldset><legend>Kontaktarten</legend>{audienceClassifications.map((classification) => <label className="check-control compact" key={classification}><input type="checkbox" name="classificationTargets" value={classification} /><span>{classification.toLowerCase()}</span></label>)}</fieldset>
+          <fieldset><legend>Klassenstufen</legend>{gradeRows.map(({ grade }) => <div className="audience-row" key={grade}><strong>Grade {grade}</strong><label className="check-control compact"><input type="checkbox" name="gradeStudents" value={grade} /><span>Schüler</span></label><label className="check-control compact"><input type="checkbox" name="gradeGuardians" value={grade} /><span>Erziehungsberechtigte</span></label></div>)}</fieldset>
+          <fieldset className="span-2"><legend>Gruppen und Kurse</legend>{groups.map((group) => <div className="audience-row group-row" key={group.id}><strong>{group.name}<small>{group.kind.toLowerCase()}</small></strong><label className="check-control compact"><input type="checkbox" name="groupMembers" value={group.id} /><span>Mitglieder</span></label><label className="check-control compact"><input type="checkbox" name="groupGuardians" value={group.id} /><span>Erziehungsberechtigte</span></label></div>)}</fieldset>
+          <fieldset className="span-2"><legend>Gewählte Personen</legend><div className="people-check-list">{people.map((person) => <label className="check-control compact" key={person.id}><input type="checkbox" name="personIds" value={person.id} /><span><strong>{person.lastName}, {person.firstName}</strong><small>{person.classifications.map((item) => item.classification.toLowerCase()).join(", ")}{person.studentProfile ? ` · grade ${person.studentProfile.grade}` : ""}</small></span></label>)}</div></fieldset>
         </div>
       </section>
-      <section className="compose-section delivery-section"><div><Field label="Schedule (optional)" hint="Desktop delivery runs only while Band Office is open."><input name="scheduledAt" type="datetime-local" /></Field></div><div className="form-actions"><Link className="button secondary" href="/communications">Cancel</Link><SubmitButton>Build audience preview</SubmitButton></div></section>
+      <section className="compose-section delivery-section"><div><Field label="Zeitpunkt (optional)" hint="Der Versand läuft nur, solange die Mobile Musikschule geöffnet ist."><input name="scheduledAt" type="datetime-local" /></Field></div><div className="form-actions"><Link className="button secondary" href="/communications">Abbrechen</Link><SubmitButton>Empfängervorschau erstellen</SubmitButton></div></section>
     </form>
   </main>;
 }

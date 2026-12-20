@@ -19,9 +19,9 @@ function smtpPassword() {
 }
 
 function smtpTransport(connection: EmailConnection) {
-  if (!connection.smtpHost || !connection.smtpPort) throw new Error("Complete the SMTP host and port before verifying or sending.");
+  if (!connection.smtpHost || !connection.smtpPort) throw new Error("Vor dem Prüfen oder Senden SMTP-Server und Port eintragen.");
   const password = smtpPassword();
-  if (connection.authUsername && !password) throw new Error("The SMTP credential is not available. Store it in the desktop app or set BANDOS_SMTP_PASSWORD before startup.");
+  if (connection.authUsername && !password) throw new Error("Das SMTP-Passwort ist nicht verfügbar. In der App speichern oder vor dem Start BANDOS_SMTP_PASSWORD setzen.");
   return nodemailer.createTransport({
     host: connection.smtpHost,
     port: connection.smtpPort,
@@ -74,6 +74,6 @@ export function transportError(error: unknown) {
   const candidate = error as { code?: unknown; responseCode?: unknown; message?: unknown };
   const code = typeof candidate?.code === "string" ? candidate.code.slice(0, 80) : null;
   const responseCode = typeof candidate?.responseCode === "number" ? String(candidate.responseCode) : null;
-  const message = error instanceof Error ? error.message.replace(/\s+/g, " ").slice(0, 500) : "The email provider returned an unknown error.";
+  const message = error instanceof Error ? error.message.replace(/\s+/g, " ").slice(0, 500) : "Der E-Mail-Anbieter meldete einen unbekannten Fehler.";
   return { code: [code, responseCode].filter(Boolean).join(":") || null, message };
 }

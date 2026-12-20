@@ -70,10 +70,10 @@ export function SearchSelect({
         {query ? <button type="button" aria-label={`Clear ${label}`} onClick={() => { setQuery(""); setSelected(null); onSelectionChange?.(""); setOpen(true); }}><X size={15} /></button> : null}
       </div>
       {open ? <div className="search-select-menu" role="listbox" aria-label={`${label} results`}>
-        {results.length ? results.map((option, index) => <button className={index === activeIndex ? "search-option active" : "search-option"} type="button" role="option" aria-selected={selected?.value === option.value} key={option.value} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}><strong>{option.label}</strong>{option.meta ? <small>{option.meta}</small> : null}</button>) : <div className="search-no-results">No matching records</div>}
+        {results.length ? results.map((option, index) => <button className={index === activeIndex ? "search-option active" : "search-option"} type="button" role="option" aria-selected={selected?.value === option.value} key={option.value} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}><strong>{option.label}</strong>{option.meta ? <small>{option.meta}</small> : null}</button>) : <div className="search-no-results">Keine passenden Einträge</div>}
       </div> : null}
-      {selected ? <small className="selection-confirmed">Selected record ready</small> : <small>Type to filter, then choose a result.</small>}
-      {relatedSelect && selected ? <label className="related-select"><span>{relatedSelect.label}</span><select key={selected.value} name={relatedSelect.name} defaultValue={relatedSelect.defaultValue ?? ""}><option value="">No group context</option>{relatedSelect.options.filter((option) => selected.groupIds?.includes(option.value)).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label> : null}
+      {selected ? <small className="selection-confirmed">Eintrag bereit</small> : <small>Tippen zum Filtern, dann ein Ergebnis wählen.</small>}
+      {relatedSelect && selected ? <label className="related-select"><span>{relatedSelect.label}</span><select key={selected.value} name={relatedSelect.name} defaultValue={relatedSelect.defaultValue ?? ""}><option value="">Kein Gruppenbezug</option>{relatedSelect.options.filter((option) => selected.groupIds?.includes(option.value)).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label> : null}
     </div>
   );
 }

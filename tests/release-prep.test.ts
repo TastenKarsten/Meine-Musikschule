@@ -157,7 +157,7 @@ describe("public release preparation", () => {
   });
 
   test("keeps public channels and unsupported deployment boundaries explicit", async () => {
-    const readme = await readFile("README.md", "utf8");
+    const readme = await readFile("docs/README.band-office.md", "utf8") // Musikschule: Original-README verschoben;
     const channels = await readFile("docs/release/RELEASE_CHANNELS.md", "utf8");
     const download = await readFile("docs/getting-started/DOWNLOAD.md", "utf8");
     const deployment = await readFile("docs/deployment/SERVER_DEPLOYMENT.md", "utf8");

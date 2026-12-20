@@ -10,22 +10,22 @@ import { hasPermission, requireUser } from "@/lib/auth";
 export const metadata = { title: "Import" };
 
 const memberFields = [
-  { key: "firstName", label: "First name", required: true, aliases: ["first_name", "firstname"] },
-  { key: "lastName", label: "Last name", required: true, aliases: ["last_name", "lastname"] },
-  { key: "grade", label: "Grade", required: true },
-  { key: "section", label: "Section", required: true, aliases: ["instrument", "class"] },
-  { key: "schoolStudentId", label: "Student ID", aliases: ["school_student_id", "studentid", "id"] },
+  { key: "firstName", label: "Vorname", required: true, aliases: ["first_name", "firstname"] },
+  { key: "lastName", label: "Nachname", required: true, aliases: ["last_name", "lastname"] },
+  { key: "grade", label: "Klassenstufe", required: true },
+  { key: "section", label: "Stimmgruppe", required: true, aliases: ["instrument", "class"] },
+  { key: "schoolStudentId", label: "Schülernummer", aliases: ["school_student_id", "studentid", "id"] },
 ];
 
 const assetFields = [
-  { key: "category", label: "Category", required: true },
-  { key: "schoolAssetTag", label: "Asset tag", required: true, aliases: ["school_asset_tag", "assettag", "tag"] },
-  { key: "make", label: "Make" }, { key: "model", label: "Model" },
-  { key: "serialNumber", label: "Serial number", aliases: ["serial_number", "serial"] },
-  { key: "size", label: "Size" }, { key: "condition", label: "Condition", required: true },
-  { key: "purchaseYear", label: "Purchase year", aliases: ["purchase_year", "year"] },
-  { key: "estimatedValue", label: "Estimated value", aliases: ["estimated_value", "value"] },
-  { key: "location", label: "Location" },
+  { key: "category", label: "Kategorie", required: true },
+  { key: "schoolAssetTag", label: "Inventarnummer", required: true, aliases: ["school_asset_tag", "assettag", "tag"] },
+  { key: "make", label: "Hersteller" }, { key: "model", label: "Modell" },
+  { key: "serialNumber", label: "Seriennummer", aliases: ["serial_number", "serial"] },
+  { key: "size", label: "Größe" }, { key: "condition", label: "Zustand", required: true },
+  { key: "purchaseYear", label: "Kaufjahr", aliases: ["purchase_year", "year"] },
+  { key: "estimatedValue", label: "Geschätzter Wert", aliases: ["estimated_value", "value"] },
+  { key: "location", label: "Ort" },
 ];
 
 export default async function ImportPage({ searchParams }: { searchParams: Promise<{ kind?: string; success?: string; error?: string }> }) {
@@ -39,5 +39,5 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
     redirect("/today?error=Import%20access%20is%20restricted.");
   }
   const canMigrate = hasPermission(user, "RUN_MIGRATION");
-  return <main className="content narrow-content"><PageHeader eyebrow="Data migration" title="Import records" description="Map and reconcile spreadsheet data before any records change." icon={FileUp} /><FlashMessage {...params} />{canMigrate ? <section className="migration-route"><span className="panel-icon"><Waypoints size={18} /></span><div><strong>Migrate from CutTime</strong><p>Guided, one-time cutover for a new Band Office program. Upload CutTime exports; Band Office never connects to your CutTime account.</p></div><Link className="button secondary" href="/import/cuttime">Open migration <ArrowRight size={15} /></Link></section> : null}{canImportPeople ? <section className="migration-route"><span className="panel-icon"><UsersRound size={18} /></span><div><strong>Import CutTime guardians</strong><p>Use the Guardian 1 and Guardian 2 columns already included in CutTime&apos;s member export to populate family links after a roster cutover.</p></div><Link className="button secondary" href="/import/cuttime-guardians">Import guardians <ArrowRight size={15} /></Link></section> : null}<h2 className="import-section-title">Spreadsheet imports</h2><div className="segment-tabs">{canImportPeople ? <Link className={!assets ? "active" : ""} href="/import">Students</Link> : null}{canImportAssets ? <Link className={assets ? "active" : ""} href="/import?kind=assets">Assets</Link> : null}</div>{assets ? <ImportWizard kind="assets" fields={assetFields} action={importAssetsAction} uniqueField={{ key: "schoolAssetTag", label: "Asset tag" }} /> : <ImportWizard kind="students" fields={memberFields} action={importStudentsAction} />}<p className="privacy-copy">Imports become school records. Review the dry run and keep source files in district-approved storage.</p></main>;
+  return <main className="content narrow-content"><PageHeader eyebrow="Datenübernahme" title="Daten importieren" description="Tabellendaten zuordnen und abgleichen, bevor sich etwas ändert." icon={FileUp} /><FlashMessage {...params} />{canMigrate ? <section className="migration-route"><span className="panel-icon"><Waypoints size={18} /></span><div><strong>Aus CutTime übernehmen</strong><p>Einmalige, geführte Übernahme aus CutTime. Exportdateien hochladen, es wird nie eine Verbindung zu CutTime aufgebaut.</p></div><Link className="button secondary" href="/import/cuttime">Übernahme öffnen <ArrowRight size={15} /></Link></section> : null}{canImportPeople ? <section className="migration-route"><span className="panel-icon"><UsersRound size={18} /></span><div><strong>Erziehungsberechtigte aus CutTime importieren</strong><p>Die Spalten Guardian 1 und Guardian 2 aus dem CutTime-Mitgliederexport nutzen, um Familien zu verknüpfen.</p></div><Link className="button secondary" href="/import/cuttime-guardians">Erziehungsberechtigte importieren <ArrowRight size={15} /></Link></section> : null}<h2 className="import-section-title">Tabellen-Import</h2><div className="segment-tabs">{canImportPeople ? <Link className={!assets ? "active" : ""} href="/import">Schüler</Link> : null}{canImportAssets ? <Link className={assets ? "active" : ""} href="/import?kind=assets">Inventar</Link> : null}</div>{assets ? <ImportWizard kind="assets" fields={assetFields} action={importAssetsAction} uniqueField={{ key: "schoolAssetTag", label: "Inventarnummer" }} /> : <ImportWizard kind="students" fields={memberFields} action={importStudentsAction} />}<p className="privacy-copy">Importierte Daten werden Teil der Verwaltung. Probelauf prüfen und Quelldateien sicher aufbewahren.</p></main>;
 }

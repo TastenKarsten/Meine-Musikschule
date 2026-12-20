@@ -85,7 +85,7 @@ function dateValue(formData: FormData, key: string, fallback = new Date()) {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "The operation could not be completed.";
+  return error instanceof Error ? error.message : "Der Vorgang konnte nicht abgeschlossen werden.";
 }
 
 function withMessage(path: string, kind: "success" | "error", message: string) {
@@ -97,7 +97,7 @@ export async function createPersonAction(formData: FormData) {
     const { program } = await getProgramContext(getDb());
     const firstName = textValue(formData, "firstName");
     const lastName = textValue(formData, "lastName");
-    if (!firstName || !lastName) throw new Error("First and last name are required.");
+    if (!firstName || !lastName) throw new Error("Vor- und Nachname sind Pflicht.");
     const classifications = formData.getAll("classifications").filter((value): value is string => typeof value === "string").map((value) => value as PersonClassificationType);
     const student = classifications.includes(PersonClassificationType.STUDENT)
       ? { grade: Number(textValue(formData, "grade")), schoolStudentId: optionalText(formData, "schoolStudentId") }
@@ -118,7 +118,7 @@ export async function createPersonAction(formData: FormData) {
     redirect(withMessage("/roster", "error", errorMessage(error)));
   }
   revalidatePath("/roster");
-  redirect(withMessage("/roster", "success", "Person added to the directory."));
+  redirect(withMessage("/roster", "success", "Person angelegt."));
 }
 
 export async function updatePersonAction(formData: FormData) {
@@ -138,7 +138,7 @@ export async function updatePersonAction(formData: FormData) {
   }
   revalidatePath(`/roster/${id}`);
   revalidatePath("/roster");
-  redirect(withMessage(`/roster/${id}`, "success", "Person record updated."));
+  redirect(withMessage(`/roster/${id}`, "success", "Personendaten aktualisiert."));
 }
 
 export async function addPersonClassificationAction(formData: FormData) {
@@ -148,7 +148,7 @@ export async function addPersonClassificationAction(formData: FormData) {
     const actor = await currentActor("MANAGE_PEOPLE");
     if (classification === PersonClassificationType.STUDENT) {
       const grade = Number(textValue(formData, "grade"));
-      if (!Number.isInteger(grade) || grade < 1 || grade > 12) throw new Error("A student classification requires a grade from 1 to 12.");
+      if (!Number.isInteger(grade) || grade < 1 || grade > 12) throw new Error("Eine Schülerzuordnung benötigt eine Klassenstufe von 1 bis 12.");
       await updatePerson(getDb(), id, { student: { grade, schoolStudentId: optionalText(formData, "schoolStudentId") } }, actor);
     } else {
       await addPersonClassification(getDb(), id, classification, actor);
@@ -158,7 +158,7 @@ export async function addPersonClassificationAction(formData: FormData) {
   }
   revalidatePath(`/roster/${id}`);
   revalidatePath("/roster");
-  redirect(withMessage(`/roster/${id}`, "success", "Person classification added."));
+  redirect(withMessage(`/roster/${id}`, "success", "Zuordnung hinzugefügt."));
 }
 
 export async function createGroupAction(formData: FormData) {
@@ -174,7 +174,7 @@ export async function createGroupAction(formData: FormData) {
     redirect(withMessage("/groups", "error", errorMessage(error)));
   }
   revalidatePath("/groups");
-  redirect(withMessage("/groups", "success", "Group created."));
+  redirect(withMessage("/groups", "success", "Gruppe angelegt."));
 }
 
 export async function updateGroupAction(formData: FormData) {
@@ -191,7 +191,7 @@ export async function updateGroupAction(formData: FormData) {
   }
   revalidatePath(`/groups/${id}`);
   revalidatePath("/groups");
-  redirect(withMessage(`/groups/${id}`, "success", "Group updated."));
+  redirect(withMessage(`/groups/${id}`, "success", "Gruppe aktualisiert."));
 }
 
 export async function addGroupMembershipAction(formData: FormData) {
@@ -205,7 +205,7 @@ export async function addGroupMembershipAction(formData: FormData) {
   }
   revalidatePath("/groups");
   revalidatePath("/roster");
-  redirect(withMessage(returnTo, "success", "Group membership saved."));
+  redirect(withMessage(returnTo, "success", "Gruppenmitgliedschaft gespeichert."));
 }
 
 export async function endGroupMembershipAction(formData: FormData) {
@@ -218,7 +218,7 @@ export async function endGroupMembershipAction(formData: FormData) {
   }
   revalidatePath("/groups");
   revalidatePath("/roster");
-  redirect(withMessage(returnTo, "success", "Group membership ended."));
+  redirect(withMessage(returnTo, "success", "Gruppenmitgliedschaft beendet."));
 }
 
 export async function linkGuardianStudentAction(formData: FormData) {
@@ -236,7 +236,7 @@ export async function linkGuardianStudentAction(formData: FormData) {
     redirect(withMessage(returnTo, "error", errorMessage(error)));
   }
   revalidatePath("/roster");
-  redirect(withMessage(returnTo, "success", "Guardian relationship saved."));
+  redirect(withMessage(returnTo, "success", "Verknüpfung mit Erziehungsberechtigten gespeichert."));
 }
 
 export async function createGuardianAndLinkStudentAction(formData: FormData) {
@@ -257,7 +257,7 @@ export async function createGuardianAndLinkStudentAction(formData: FormData) {
     redirect(withMessage(returnTo, "error", errorMessage(error)));
   }
   revalidatePath("/roster");
-  redirect(withMessage(returnTo, "success", "Guardian created and linked."));
+  redirect(withMessage(returnTo, "success", "Erziehungsberechtigte angelegt und verknüpft."));
 }
 
 export async function unlinkGuardianStudentAction(formData: FormData) {
@@ -268,7 +268,7 @@ export async function unlinkGuardianStudentAction(formData: FormData) {
     redirect(withMessage(returnTo, "error", errorMessage(error)));
   }
   revalidatePath("/roster");
-  redirect(withMessage(returnTo, "success", "Guardian relationship removed."));
+  redirect(withMessage(returnTo, "success", "Verknüpfung mit Erziehungsberechtigten entfernt."));
 }
 
 export async function createStaffAccountAction(formData: FormData) {
@@ -285,7 +285,7 @@ export async function createStaffAccountAction(formData: FormData) {
     redirect(withMessage("/settings", "error", errorMessage(error)));
   }
   revalidatePath("/settings");
-  redirect(withMessage("/settings", "success", "Staff account created."));
+  redirect(withMessage("/settings", "success", "Mitarbeiterkonto angelegt."));
 }
 
 export async function updateStaffRoleAction(formData: FormData) {
@@ -295,7 +295,7 @@ export async function updateStaffRoleAction(formData: FormData) {
     redirect(withMessage("/settings", "error", errorMessage(error)));
   }
   revalidatePath("/settings");
-  redirect(withMessage("/settings", "success", "Staff role updated."));
+  redirect(withMessage("/settings", "success", "Rolle aktualisiert."));
 }
 
 export async function createPortalAccountAction(formData: FormData) {
@@ -307,7 +307,7 @@ export async function createPortalAccountAction(formData: FormData) {
     redirect(withMessage(returnTo, "error", errorMessage(error)));
   }
   revalidatePath(returnTo);
-  redirect(withMessage(returnTo, "success", "Portal access enabled. The student or guardian can now set a password from the portal sign-in page."));
+  redirect(withMessage(returnTo, "success", "Portalzugang freigegeben. Schüler oder Erziehungsberechtigte können jetzt auf der Portal-Anmeldeseite ein Passwort setzen."));
 }
 
 export async function setPortalAccountEnabledAction(formData: FormData) {
@@ -324,7 +324,7 @@ export async function setPortalAccountEnabledAction(formData: FormData) {
     redirect(withMessage(returnTo, "error", errorMessage(error)));
   }
   revalidatePath(returnTo);
-  redirect(withMessage(returnTo, "success", textValue(formData, "enabled") === "true" ? "Portal access enabled." : "Portal access disabled and existing portal sessions ended."));
+  redirect(withMessage(returnTo, "success", textValue(formData, "enabled") === "true" ? "Portalzugang freigegeben." : "Portalzugang gesperrt und laufende Sitzungen beendet."));
 }
 
 export async function postFinancialEntryAction(formData: FormData) {
@@ -350,11 +350,11 @@ export async function postFinancialEntryAction(formData: FormData) {
   revalidatePath("/financials");
   revalidatePath(`/financials/${personId}`);
   revalidatePath(`/roster/${personId}`);
-  redirect(withMessage(returnTo, "success", "Financial entry posted."));
+  redirect(withMessage(returnTo, "success", "Buchung gespeichert."));
 }
 
 export async function postGroupAssessmentAction(formData: FormData) {
-  let successMessage = "Group assessment posted.";
+  let successMessage = "Gruppenforderung gebucht.";
   try {
     const { program, operatingPeriod } = await getProgramContext(getDb());
     const result = await postGroupAssessment(getDb(), {
@@ -390,7 +390,7 @@ export async function reverseFinancialEntryAction(formData: FormData) {
   }
   revalidatePath("/financials");
   revalidatePath(`/financials/${personId}`);
-  redirect(withMessage(`/financials/${personId}`, "success", "Ledger entry reversed. The original remains in the statement."));
+  redirect(withMessage(`/financials/${personId}`, "success", "Buchung storniert. Das Original bleibt im Kontoauszug."));
 }
 
 function audienceTargets(formData: FormData): AudienceTargetInput[] {
@@ -444,7 +444,7 @@ export async function createAnnouncementAction(formData: FormData) {
     redirect(withMessage("/communications/new", "error", errorMessage(error)));
   }
   revalidatePath("/communications");
-  redirect(withMessage(`/communications/${announcementId}`, "success", "Audience snapshot created. Review every recipient before sending."));
+  redirect(withMessage(`/communications/${announcementId}`, "success", "Empfängerliste erstellt. Vor dem Senden jeden Empfänger prüfen."));
 }
 
 export async function updateAnnouncementAction(formData: FormData) {
@@ -463,13 +463,13 @@ export async function updateAnnouncementAction(formData: FormData) {
     redirect(withMessage(`/communications/${id}/edit`, "error", errorMessage(error)));
   }
   revalidatePath("/communications");
-  redirect(withMessage(`/communications/${id}`, "success", "Announcement and audience snapshot updated."));
+  redirect(withMessage(`/communications/${id}`, "success", "Rundmail und Empfängerliste aktualisiert."));
 }
 
 export async function sendAnnouncementAction(formData: FormData) {
   const id = textValue(formData, "announcementId");
   let kind: "success" | "error" = "success";
-  let message = "Announcement sent.";
+  let message = "Rundmail gesendet.";
   try {
     const result = await sendAnnouncement(getDb(), id, await currentActor("MANAGE_COMMUNICATIONS"));
     kind = result.failed ? "error" : "success";
@@ -489,13 +489,13 @@ export async function cancelAnnouncementAction(formData: FormData) {
     redirect(withMessage(`/communications/${id}`, "error", errorMessage(error)));
   }
   revalidatePath("/communications");
-  redirect(withMessage(`/communications/${id}`, "success", "Announcement canceled."));
+  redirect(withMessage(`/communications/${id}`, "success", "Rundmail abgebrochen."));
 }
 
 export async function confirmOverdueAnnouncementAction(formData: FormData) {
   const id = textValue(formData, "announcementId");
   let kind: "success" | "error" = "success";
-  let message = "Scheduled announcement sent.";
+  let message = "Geplante Rundmail gesendet.";
   try {
     const actor = await currentActor("MANAGE_COMMUNICATIONS");
     await confirmOverdueAnnouncement(getDb(), id, actor);
@@ -528,7 +528,7 @@ export async function saveEmailConnectionAction(formData: FormData) {
     redirect(withMessage("/communications/settings", "error", errorMessage(error)));
   }
   revalidatePath("/communications");
-  redirect(withMessage("/communications/settings", "success", "Shared mailbox settings saved. Verify the connection before sending."));
+  redirect(withMessage("/communications/settings", "success", "Postfach gespeichert. Vor dem Senden die Verbindung prüfen."));
 }
 
 export async function testEmailConnectionAction() {
@@ -539,7 +539,7 @@ export async function testEmailConnectionAction() {
     redirect(withMessage("/communications/settings", "error", errorMessage(error)));
   }
   revalidatePath("/communications");
-  redirect(withMessage("/communications/settings", "success", "Connection verified. Band Office can authenticate with the SMTP server."));
+  redirect(withMessage("/communications/settings", "success", "Verbindung geprüft. Die Anmeldung am SMTP-Server funktioniert."));
 }
 
 export async function saveEmailTemplateAction(formData: FormData) {
@@ -550,7 +550,7 @@ export async function saveEmailTemplateAction(formData: FormData) {
     redirect(withMessage("/communications", "error", errorMessage(error)));
   }
   revalidatePath("/communications");
-  redirect(withMessage("/communications", "success", "Email template saved."));
+  redirect(withMessage("/communications", "success", "E-Mail-Vorlage gespeichert."));
 }
 
 export async function updateEmailContactStateAction(formData: FormData) {
@@ -561,7 +561,7 @@ export async function updateEmailContactStateAction(formData: FormData) {
     redirect(withMessage("/communications/contacts", "error", errorMessage(error)));
   }
   revalidatePath("/communications");
-  redirect(withMessage("/communications/contacts", "success", "Contact delivery state updated."));
+  redirect(withMessage("/communications/contacts", "success", "Zustellstatus des Kontakts aktualisiert."));
 }
 
 export async function createAssetAction(formData: FormData) {
@@ -586,7 +586,7 @@ export async function createAssetAction(formData: FormData) {
     redirect(withMessage("/assets", "error", errorMessage(error)));
   }
   revalidatePath("/assets");
-  redirect(withMessage("/assets", "success", "Asset added to inventory."));
+  redirect(withMessage("/assets", "success", "Gegenstand zum Inventar hinzugefügt."));
 }
 
 export async function updateAssetAction(formData: FormData) {
@@ -613,7 +613,7 @@ export async function updateAssetAction(formData: FormData) {
   }
   revalidatePath(`/assets/${id}`);
   revalidatePath("/assets");
-  redirect(withMessage(`/assets/${id}`, "success", "Asset record updated."));
+  redirect(withMessage(`/assets/${id}`, "success", "Inventareintrag aktualisiert."));
 }
 
 export async function deleteAssetAction(formData: FormData) {
@@ -624,7 +624,7 @@ export async function deleteAssetAction(formData: FormData) {
     redirect(withMessage(`/assets/${id}`, "error", errorMessage(error)));
   }
   revalidatePath("/assets");
-  redirect(withMessage("/assets", "success", "Unused asset deleted."));
+  redirect(withMessage("/assets", "success", "Unbenutzter Gegenstand gelöscht."));
 }
 
 export async function updateComponentAction(formData: FormData) {
@@ -640,7 +640,7 @@ export async function updateComponentAction(formData: FormData) {
     redirect(withMessage(`/assets/${assetId}`, "error", errorMessage(error)));
   }
   revalidatePath(`/assets/${assetId}`);
-  redirect(withMessage(`/assets/${assetId}`, "success", "Component status updated."));
+  redirect(withMessage(`/assets/${assetId}`, "success", "Status des Teils aktualisiert."));
 }
 
 export async function checkoutAction(formData: FormData) {
@@ -671,7 +671,7 @@ export async function checkinAction(formData: FormData) {
     const assignmentId = textValue(formData, "assignmentId");
     const damaged = formData.get("openRepair") === "on";
     const repairDescription = optionalText(formData, "repairDescription");
-    if (damaged && !repairDescription) throw new Error("Describe the damage before opening a repair.");
+    if (damaged && !repairDescription) throw new Error("Vor der Reparatur den Schaden beschreiben.");
     await checkinAssetWithOptionalRepair(getDb(), assignmentId, {
       checkedInAt: dateValue(formData, "checkedInAt"),
       conditionIn: textValue(formData, "conditionIn") as AssetCondition,
@@ -683,7 +683,7 @@ export async function checkinAction(formData: FormData) {
     redirect(withMessage("/checkin", "error", errorMessage(error)));
   }
   revalidatePath("/");
-  redirect(withMessage("/checkin", "success", "Check-in recorded and asset status updated."));
+  redirect(withMessage("/checkin", "success", "Rücknahme gespeichert, Status aktualisiert."));
 }
 
 export async function updateAgreementAction(formData: FormData) {
@@ -695,7 +695,7 @@ export async function updateAgreementAction(formData: FormData) {
     redirect(withMessage(returnTo, "error", errorMessage(error)));
   }
   revalidatePath(returnTo);
-  redirect(withMessage(returnTo, "success", "Agreement marked on file."));
+  redirect(withMessage(returnTo, "success", "Leihvertrag als vorliegend markiert."));
 }
 
 export async function createRepairAction(formData: FormData) {
@@ -714,11 +714,11 @@ export async function createRepairAction(formData: FormData) {
     redirect(withMessage("/repairs", "error", errorMessage(error)));
   }
   revalidatePath("/repairs");
-  redirect(withMessage("/repairs", "success", "Repair added to the queue."));
+  redirect(withMessage("/repairs", "success", "Reparatur angelegt."));
 }
 
 export async function rolloverAction(formData: FormData) {
-  let successMessage = "Rollover completed.";
+  let successMessage = "Jahreswechsel abgeschlossen.";
   try {
     const { program, operatingPeriod } = await getProgramContext(getDb());
     if (textValue(formData, "confirmation") !== operatingPeriod.label) {
@@ -739,7 +739,7 @@ export async function rolloverAction(formData: FormData) {
 }
 
 export async function importStudentsAction(formData: FormData) {
-  let successMessage = "Roster import complete.";
+  let successMessage = "Import der Personen abgeschlossen.";
   try {
     const { program } = await getProgramContext(getDb());
     const parsed = JSON.parse(textValue(formData, "rowsJson")) as Array<Record<string, string>>;
@@ -756,7 +756,7 @@ export async function importStudentsAction(formData: FormData) {
 }
 
 export async function importAssetsAction(formData: FormData) {
-  let successMessage = "Asset import complete.";
+  let successMessage = "Inventar-Import abgeschlossen.";
   try {
     const { program } = await getProgramContext(getDb());
     const parsed = JSON.parse(textValue(formData, "rowsJson")) as Array<Record<string, string>>;
@@ -785,7 +785,7 @@ export async function updateProgramSettingsAction(formData: FormData) {
   try {
     const { program } = await getProgramContext(getDb());
     const graduationGrade = Number(textValue(formData, "graduationGrade"));
-    if (!Number.isInteger(graduationGrade) || graduationGrade < 1 || graduationGrade > 12) throw new Error("Graduation grade must be between 1 and 12.");
+    if (!Number.isInteger(graduationGrade) || graduationGrade < 1 || graduationGrade > 12) throw new Error("Die Abschlussklasse muss zwischen 1 und 12 liegen.");
     await updateProgramSettings(getDb(), program.id, {
       name: textValue(formData, "name"),
       graduationGrade,
@@ -795,7 +795,7 @@ export async function updateProgramSettingsAction(formData: FormData) {
     redirect(withMessage("/settings", "error", errorMessage(error)));
   }
   revalidatePath("/");
-  redirect(withMessage("/settings", "success", "Program settings updated."));
+  redirect(withMessage("/settings", "success", "Einstellungen gespeichert."));
 }
 
 export async function closeRepairAction(formData: FormData) {
@@ -811,5 +811,5 @@ export async function closeRepairAction(formData: FormData) {
     redirect(withMessage("/repairs", "error", errorMessage(error)));
   }
   revalidatePath("/repairs");
-  redirect(withMessage("/repairs", "success", "Repair closed and asset returned to service."));
+  redirect(withMessage("/repairs", "success", "Reparatur abgeschlossen, Gegenstand wieder verfügbar."));
 }
