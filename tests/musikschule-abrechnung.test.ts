@@ -152,7 +152,7 @@ describe("Musikschule: Abrechnung – Rechnungen", () => {
   });
 
   it("übernimmt Rechnungsempfänger aus dem Adressbuch ohne Doppelte", async () => {
-    const rows = readImportRows(parseCsv("Name;IBAN;Mandatsreferenz;Mandatsdatum\nImport Familie Eins;DE02 1203 0000 0000 2020 51;MS-I1;15.08.2026\nImport Familie Zwei;;;\nKaputt;DE00;;\n"), { name: 0, iban: 1, mandateReference: 2, mandateSignedAt: 3 });
+    const rows = readImportRows(parseCsv("Name;IBAN;Mandatsreferenz;Mandatsdatum\nImport Familie Eins;DE89 3704 0044 0532 0130 00;MS-I1;15.08.2026\nImport Familie Zwei;;;\nKaputt;DE00;;\n"), { name: 0, iban: 1, mandateReference: 2, mandateSignedAt: 3 });
     const erste = await importBillingParties(db, TEST_PROGRAMM, rows, ACTOR);
     expect(erste).toEqual({ created: 2, skippedExisting: 0, skippedInvalid: 1 });
     const eins = await db.msBillingParty.findFirstOrThrow({ where: { programId: TEST_PROGRAMM, name: "Import Familie Eins" } });

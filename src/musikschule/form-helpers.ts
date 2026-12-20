@@ -38,13 +38,17 @@ export function safeReturn(formData: FormData, fallback: string) {
   return value.startsWith("/") && !value.startsWith("//") ? value : fallback;
 }
 
-export async function run(path: string, success: string, work: () => Promise<unknown>) {
+/**
+ * Führt `work` aus und leitet mit einer Meldung weiter. `successText` und `target` werden erst nach
+ * erfolgreicher Arbeit ausgewertet, damit sie Ergebnisse (z. B. eine neue ID) verwenden können.
+ */
+export async function run(path: string, success: string, work: () => Promise<unknown>, successText?: () => string, target?: () => string) {
   try {
     await work();
   } catch (error) {
     redirect(withMessage(path, "error", message(error)));
   }
+  const destination = target ? target() : path;
   revalidatePath(path.split("?")[0]);
-  redirect(withMessage(path, "success", success));
+  redirect(withMessage(destination, "success", successText ? successText() : success));
 }
-

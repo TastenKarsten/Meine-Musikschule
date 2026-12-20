@@ -106,15 +106,15 @@ export async function runBilling(db: DatabaseClient, programId: string, period: 
       const party = contract.student.msBillingAssignment?.billingParty;
       if (!party || !party.active) { result.withoutRecipient.push(studentName); continue; }
       const price = contract.priceCentsOverride ?? contract.tariff.priceCents;
-      const subject = contract.subject?.name ?? contract.tariff.name;
+      const subject = contract.subject ? `${contract.subject.name} (${contract.tariff.durationMinutes} Min.)` : contract.tariff.name;
       let line;
       if (contract.tariff.billingMode === "MONTHLY") {
-        line = { description: `${subject} (${contract.tariff.durationMinutes} Min.) für ${studentName}, ${monthLabel(period)}`, quantity: 1, unit: "Monat", unitPriceCents: price, totalCents: price };
+        line = { description: `${subject} für ${studentName}, ${monthLabel(period)}`, quantity: 1, unit: "Monat", unitPriceCents: price, totalCents: price };
       } else {
         const count = lessons.get(contract.id) ?? 0;
         if (!count) { result.withoutLessons += 1; continue; }
         const dates = scheduleDetails.filter((lesson) => lesson.contractId === contract.id && (lesson.status === "PLANNED" || lesson.status === "MOVED_HERE")).map((lesson) => lesson.date.slice(8, 10) + "." + lesson.date.slice(5, 7) + ".");
-        line = { description: `${subject} (${contract.tariff.durationMinutes} Min.) für ${studentName}: ${dates.join(", ")}`, quantity: count, unit: "Std.", unitPriceCents: price, totalCents: lineTotal(count, price) };
+        line = { description: `${subject} für ${studentName}: ${dates.join(", ")}`, quantity: count, unit: "Std.", unitPriceCents: price, totalCents: lineTotal(count, price) };
       }
       const entry = byParty.get(party.id) ?? { party, lines: [] };
       entry.lines.push({ ...line, taxRule: contract.tariff.taxRule, contractId: contract.id, studentPersonId: contract.studentPersonId, billingPeriod: period });

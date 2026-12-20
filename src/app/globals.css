@@ -1194,3 +1194,31 @@ textarea { resize: vertical; }
   .ms-state { grid-column: 1 / -1; }
   .ms-actions { grid-row: 1; grid-column: 2; }
 }
+/* Musikschule: Abrechnung und Druckansicht */
+.ms-fieldset { border: 0; margin: 0; padding: 0; }
+.ms-warning { color: var(--red); }
+.ms-print { min-height: 100vh; padding: 24px; background: #e9edf1; }
+.ms-print-toolbar { max-width: 210mm; margin: 0 auto 12px; display: flex; justify-content: flex-end; }
+.ms-sheet { position: relative; box-sizing: border-box; max-width: 210mm; min-height: 297mm; margin: 0 auto; padding: 18mm 20mm 20mm 25mm; background: #fff; color: #111; font-size: 10.5pt; line-height: 1.45; box-shadow: 0 2px 12px rgba(0,0,0,.15); }
+.ms-sheet h1 { margin: 14mm 0 6mm; font-size: 15pt; }
+.ms-sheet-head { display: grid; grid-template-columns: 1fr 62mm; gap: 0 10mm; margin-top: 27mm; }
+.ms-sender-line { grid-column: 1; font-size: 7.5pt; color: #444; text-decoration: underline; margin-bottom: 3mm; }
+.ms-recipient { grid-column: 1; min-height: 30mm; }
+.ms-meta { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 9pt; }
+.ms-meta div { display: flex; justify-content: space-between; gap: 8px; }
+.ms-meta dt { color: #555; }
+.ms-meta dd { margin: 0; font-weight: 600; text-align: right; }
+.ms-lines { width: 100%; border-collapse: collapse; margin: 4mm 0; }
+.ms-lines th, .ms-lines td { padding: 2mm 1.5mm; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+.ms-lines th { font-size: 9pt; color: #555; border-bottom: 1.5px solid #333; }
+.ms-lines .num { text-align: right; white-space: nowrap; }
+.ms-lines .total td { font-weight: 700; border-top: 1.5px solid #333; border-bottom: 0; }
+.ms-small { font-size: 9pt; color: #333; margin: 1mm 0; }
+.ms-sheet-foot { position: absolute; left: 25mm; right: 20mm; bottom: 12mm; font-size: 8pt; color: #555; border-top: 1px solid #ccc; padding-top: 2mm; }
+.ms-draft-mark { position: absolute; top: 8mm; right: 20mm; color: #b91c1c; font-weight: 800; letter-spacing: .05em; }
+@media print {
+  @page { size: A4; margin: 0; }
+  .ms-print { padding: 0; background: #fff; }
+  .ms-print-toolbar { display: none; }
+  .ms-sheet { box-shadow: none; max-width: none; width: 210mm; }
+}

@@ -158,18 +158,8 @@ export function parseCsv(text: string): string[][] {
   return rows.map((cells) => cells.map((cell) => cell.trim()));
 }
 
-export const IMPORT_FIELDS = {
-  name: "Name",
-  iban: "IBAN",
-  mandateReference: "Mandatsreferenz",
-  mandateSignedAt: "Datum des Mandats",
-  street: "Straße",
-  postalCode: "PLZ",
-  city: "Ort",
-  email: "E-Mail",
-  phone: "Telefon",
-} as const;
-export type ImportField = keyof typeof IMPORT_FIELDS;
+import { IMPORT_FIELDS, type ImportField } from "@/musikschule/abrechnung-felder";
+export { IMPORT_FIELDS, type ImportField };
 
 const HEADER_HINTS: Record<ImportField, string[]> = {
   name: ["name", "name1", "empfänger", "empfaenger", "zahlungspflichtiger", "kontoinhaber", "auftraggeber", "zahlungsempfänger", "firma"],
