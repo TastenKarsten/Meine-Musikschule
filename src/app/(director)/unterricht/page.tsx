@@ -1,0 +1,311 @@
+// Musikschule Phase 3: Unterricht – Wochenplan, Verträge, Tarife, Ferien.
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, FileSignature, GraduationCap, Plus, Tags } from "lucide-react";
+import { Field } from "@/components/field";
+import { FlashMessage } from "@/components/flash-message";
+import { PageHeader } from "@/components/page-header";
+import { SubmitButton } from "@/components/submit-button";
+import { hasPermission, requireUser } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { getProgram } from "@/lib/program-context";
+import { addSlotAction, createContractAction, createHolidayAction, createTariffAction, deleteHolidayAction, endContractAction, endSlotAction, recordExceptionAction, removeExceptionAction, updateContractAction, updateTariffAction } from "@/musikschule/unterricht-actions";
+import { BILLING_MODES, EXCEPTION_KINDS, HOLIDAY_KINDS, TARIFF_KINDS, TAX_RULES, WEEKDAYS, addDays, dayKey, earliestEndDate, formatCents, isDayKey, mondayOf, type Lesson } from "@/musikschule/unterricht";
+import { loadSchedule } from "@/musikschule/unterricht-service";
+
+export const metadata = { title: "Unterricht" };
+
+type Bereich = "woche" | "vertraege" | "tarife" | "ferien";
+type Query = { bereich?: string; woche?: string; vertrag?: string; schueler?: string; tarif?: string; termin?: string; success?: string; error?: string };
+
+const label = <T extends Record<string, string>>(map: T, key: string) => (map as Record<string, string>)[key] ?? key;
+
+function shortDate(key: string, withWeekday = true) {
+  const date = new Date(`${key}T12:00:00Z`);
+  return new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", weekday: withWeekday ? "short" : undefined, day: "2-digit", month: "2-digit", year: withWeekday ? undefined : "numeric" }).format(date);
+}
+
+export default async function UnterrichtPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const [query, user] = await Promise.all([searchParams, requireUser()]);
+  if (!hasPermission(user, "VIEW_PEOPLE")) redirect("/today?error=Kein%20Zugriff%20auf%20den%20Unterricht.");
+  const can = {
+    people: hasPermission(user, "MANAGE_PEOPLE"),
+    tariffs: hasPermission(user, "MANAGE_FINANCIALS"),
+    seeTariffs: hasPermission(user, "VIEW_FINANCIALS"),
+    holidays: hasPermission(user, "MANAGE_SETTINGS"),
+  };
+  const bereich: Bereich = query.bereich === "vertraege" || query.bereich === "ferien" || (query.bereich === "tarife" && can.seeTariffs) ? query.bereich : "woche";
+  const program = await getProgram(getDb());
+
+  const tabs: Array<{ key: Bereich; label: string; icon: typeof Tags; visible: boolean }> = [
+    { key: "woche", label: "Wochenplan", icon: CalendarDays, visible: true },
+    { key: "vertraege", label: "Verträge", icon: FileSignature, visible: true },
+    { key: "tarife", label: "Tarife", icon: Tags, visible: can.seeTariffs },
+    { key: "ferien", label: "Ferien und freie Tage", icon: CalendarOff, visible: true },
+  ];
+
+  return <main className="content">
+    <PageHeader eyebrow="Musikschule" title="Unterricht" description="Wochenplan, Unterrichtsverträge, Tarife und unterrichtsfreie Zeiten." icon={GraduationCap} />
+    <FlashMessage success={query.success} error={query.error} />
+    <nav className="ms-tabs" aria-label="Bereiche des Unterrichts">{tabs.filter((tab) => tab.visible).map((tab) => <Link key={tab.key} className={tab.key === bereich ? "button small primary" : "button small secondary"} href={`/unterricht?bereich=${tab.key}`}><tab.icon size={15} />{tab.label}</Link>)}</nav>
+    <div className="top-gap">
+      {bereich === "woche" ? await Woche({ programId: program.id, week: query.woche, open: query.termin, canManage: can.people }) : null}
+      {bereich === "vertraege" ? await Vertraege({ programId: program.id, selected: query.vertrag, preselect: query.schueler, canManage: can.people, seePrices: can.seeTariffs }) : null}
+      {bereich === "tarife" ? await Tarife({ programId: program.id, editId: query.tarif, canManage: can.tariffs }) : null}
+      {bereich === "ferien" ? await Ferien({ programId: program.id, canManage: can.holidays }) : null}
+    </div>
+  </main>;
+}
+
+// ---------------------------------------------------------------- Wochenplan
+
+const STATUS_TEXT: Record<Lesson["status"], string> = {
+  PLANNED: "",
+  HOLIDAY: "Frei",
+  CANCELLED_TEACHER: "Ausfall (Lehrkraft)",
+  CANCELLED_STUDENT: "Abgesagt",
+  MOVED_AWAY: "Verlegt",
+  MOVED_HERE: "Nachholtermin",
+};
+
+async function Woche({ programId, week, open, canManage }: { programId: string; week?: string; open?: string; canManage: boolean }) {
+  const today = dayKey(new Date());
+  const monday = mondayOf(week && isDayKey(week) ? week : today);
+  const sunday = addDays(monday, 6);
+  const lessons = await loadSchedule(getDb(), programId, monday, sunday);
+  const held = lessons.filter((lesson) => lesson.status === "PLANNED" || lesson.status === "MOVED_HERE");
+  const minutes = held.reduce((sum, lesson) => sum + lesson.durationMinutes, 0);
+  const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  const self = `/unterricht?woche=${monday}`;
+
+  return <section className="work-panel">
+    <div className="panel-heading ms-week-heading">
+      <div><CalendarDays size={18} /><h2>Woche vom {shortDate(monday, false)}</h2></div>
+      <div className="ms-week-nav">
+        <Link className="button small secondary" href={`/unterricht?woche=${addDays(monday, -7)}`} aria-label="Vorherige Woche"><ChevronLeft size={15} /></Link>
+        <Link className="button small secondary" href="/unterricht">Heute</Link>
+        <Link className="button small secondary" href={`/unterricht?woche=${addDays(monday, 7)}`} aria-label="Nächste Woche"><ChevronRight size={15} /></Link>
+      </div>
+    </div>
+    <p className="ms-muted">{held.length} {held.length === 1 ? "Stunde" : "Stunden"}, {Math.floor(minutes / 60)} h {minutes % 60} min Unterricht</p>
+    {days.map((day) => {
+      const ofDay = lessons.filter((lesson) => lesson.date === day);
+      if (!ofDay.length && day > addDays(monday, 4)) return null;
+      return <div key={day} className={day === today ? "ms-day ms-today" : "ms-day"}>
+        <h3>{WEEKDAYS[days.indexOf(day)]}, {shortDate(day, false)}</h3>
+        {ofDay.length ? <ul className="ms-lessons">{ofDay.map((lesson) => {
+          const key = `${lesson.contractId}:${lesson.originalDate}`;
+          const off = lesson.status !== "PLANNED" && lesson.status !== "MOVED_HERE";
+          return <li key={`${key}:${lesson.status}`} className={off ? "ms-lesson ms-lesson-off" : "ms-lesson"}>
+            <span className="ms-time">{lesson.startTime}–{lesson.endTime}</span>
+            <span className="ms-who"><Link className="row-link" href={`/roster/${lesson.studentPersonId}`}>{lesson.studentName}</Link>{lesson.subjectName ? <small> · {lesson.subjectName}</small> : null}{lesson.locationName ? <small> · {lesson.locationName}</small> : null}</span>
+            <span className="ms-state">{STATUS_TEXT[lesson.status]}{lesson.holidayName ? ` (${lesson.holidayName})` : ""}{lesson.status === "MOVED_HERE" ? ` vom ${shortDate(lesson.originalDate)}` : ""}{lesson.makeUpRequired ? ", wird nachgeholt" : ""}</span>
+            {canManage && lesson.status !== "HOLIDAY" ? <span className="ms-actions">
+              {lesson.status === "PLANNED" ? <Link className="button small ghost" href={`${self}&termin=${encodeURIComponent(key)}#${encodeURIComponent(key)}`}>Ändern</Link> : null}
+              {lesson.status !== "PLANNED" ? <form action={removeExceptionAction}><input type="hidden" name="contractId" value={lesson.contractId} /><input type="hidden" name="date" value={lesson.originalDate} /><input type="hidden" name="returnTo" value={self} /><SubmitButton className="button small ghost">Zurücknehmen</SubmitButton></form> : null}
+            </span> : null}
+            {open === key && canManage ? <form id={key} action={recordExceptionAction} className="form-grid ms-exception-form">
+              <input type="hidden" name="contractId" value={lesson.contractId} /><input type="hidden" name="date" value={lesson.originalDate} /><input type="hidden" name="returnTo" value={self} />
+              <Field label="Was ist passiert?"><select name="kind" defaultValue="CANCELLED_STUDENT">{Object.entries(EXCEPTION_KINDS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></Field>
+              <label className="check-control compact"><input type="checkbox" name="makeUpRequired" /><span>Wird nachgeholt</span></label>
+              <Field label="Bei Verlegung: neuer Tag"><input type="date" name="newDate" /></Field>
+              <Field label="Neue Uhrzeit"><input type="time" name="newStartTime" defaultValue={lesson.startTime} /></Field>
+              <Field label="Notiz" wide><input name="note" placeholder="z. B. krank, Klassenfahrt" /></Field>
+              <div className="form-actions field-wide"><Link className="button secondary" href={self}>Abbrechen</Link><SubmitButton>Speichern</SubmitButton></div>
+            </form> : null}
+          </li>;
+        })}</ul> : <p className="ms-muted">Kein Unterricht.</p>}
+      </div>;
+    })}
+  </section>;
+}
+
+// ---------------------------------------------------------------- Verträge
+
+async function Vertraege({ programId, selected, preselect, canManage, seePrices }: { programId: string; selected?: string; preselect?: string; canManage: boolean; seePrices: boolean }) {
+  const db = getDb();
+  const [contracts, students, tariffs, subjects, locations] = await Promise.all([
+    db.msContract.findMany({ where: { programId }, include: { student: true, tariff: true, subject: true, location: true, slots: { include: { location: true }, orderBy: [{ validFrom: "asc" }] } }, orderBy: [{ status: "asc" }, { startDate: "desc" }] }),
+    db.person.findMany({ where: { programId, studentProfile: { isNot: null }, status: "ACTIVE" }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
+    db.msTariff.findMany({ where: { programId, active: true }, orderBy: { name: "asc" } }),
+    db.msSubject.findMany({ where: { programId, active: true }, orderBy: { name: "asc" } }),
+    db.msLocation.findMany({ where: { programId, active: true }, orderBy: { name: "asc" } }),
+  ]);
+  const today = dayKey(new Date());
+  const current = selected ? contracts.find((contract) => contract.id === selected) : undefined;
+  const missing = [!students.length && "Schüler (unter „Personen“)", !tariffs.length && "einen Tarif"].filter(Boolean);
+
+  return <section className="work-panel">
+    <div className="panel-heading"><div><FileSignature size={18} /><h2>Unterrichtsverträge</h2></div>
+      {canManage && !missing.length ? <details className="popover wide" open={Boolean(preselect)}><summary className="button small primary"><Plus size={15} />Neu</summary>
+        <form action={createContractAction} className="popover-panel form-grid"><h3>Neuer Unterrichtsvertrag</h3>
+          <Field label="Schüler" wide><select name="studentPersonId" required defaultValue={students.some((person) => person.id === preselect) ? preselect : ""}>{[<option key="" value="" disabled>Bitte wählen</option>, ...students.map((person) => <option key={person.id} value={person.id}>{person.lastName}, {person.firstName}</option>)]}</select></Field>
+          <Field label="Tarif" wide><select name="tariffId" required defaultValue="">{[<option key="" value="" disabled>Bitte wählen</option>, ...tariffs.map((tariff) => <option key={tariff.id} value={tariff.id}>{tariff.name} ({formatCents(tariff.priceCents)} {label(BILLING_MODES, tariff.billingMode).toLowerCase()})</option>)]}</select></Field>
+          <ContractRefs subjects={subjects} locations={locations} />
+          <Field label="Beginn"><input type="date" name="startDate" required defaultValue={today} /></Field>
+          <Field label="Kündigungsfrist (Wochen)"><input name="noticeWeeks" inputMode="numeric" defaultValue="6" /></Field>
+          <Field label="Abweichender Preis (€)" hint="Leer lassen für den Tarifpreis"><input name="priceOverride" inputMode="decimal" /></Field>
+          <h4 className="field-wide">Fester Termin (optional)</h4>
+          <SlotFields />
+          <Field label="Notizen" wide><textarea name="notes" rows={2} /></Field>
+          <div className="form-actions field-wide"><SubmitButton>Anlegen</SubmitButton></div>
+        </form>
+      </details> : null}
+    </div>
+    {canManage && missing.length ? <p className="ms-muted">Für einen Vertrag fehlt noch {missing.join(" und ")}.</p> : null}
+
+    {current ? <div className="work-panel top-gap">
+      <h3>{current.student.firstName} {current.student.lastName}: {current.tariff.name}</h3>
+      <p className="ms-muted">
+        Seit {shortDate(dayKey(current.startDate), false)}{current.endDate ? `, endet ${shortDate(dayKey(current.endDate), false)}` : ""}
+        {seePrices ? ` · ${formatCents(current.priceCentsOverride ?? current.tariff.priceCents)} ${label(BILLING_MODES, current.tariff.billingMode).toLowerCase()}` : ""}
+        {current.status === "ACTIVE" && !current.endDate ? ` · Kündigung heute frühestens zum ${shortDate(earliestEndDate(today, current.noticeWeeks), false)}` : ""}
+      </p>
+      <h4>Feste Termine</h4>
+      {current.slots.length ? <ul className="ms-lessons">{current.slots.map((slot) => {
+        const running = !slot.validUntil || dayKey(slot.validUntil) >= today;
+        return <li key={slot.id} className={running ? "ms-lesson" : "ms-lesson ms-lesson-off"}>
+          <span className="ms-time">{WEEKDAYS[slot.weekday - 1]} {slot.startTime}</span>
+          <span className="ms-who">{slot.durationMinutes} min{slot.location ? ` · ${slot.location.name}` : ""}</span>
+          <span className="ms-state">ab {shortDate(dayKey(slot.validFrom), false)}{slot.validUntil ? ` bis ${shortDate(dayKey(slot.validUntil), false)}` : ""}</span>
+          {canManage && running && current.status !== "ENDED" ? <form action={endSlotAction} className="ms-actions inline-form"><input type="hidden" name="contractId" value={current.id} /><input type="hidden" name="slotId" value={slot.id} /><input type="date" name="lastDate" defaultValue={today} aria-label="Letzter Termin" /><SubmitButton className="button small ghost">Beenden</SubmitButton></form> : null}
+        </li>;
+      })}</ul> : <p className="ms-muted">Noch kein fester Termin.</p>}
+      {canManage && current.status !== "ENDED" ? <>
+        <details className="top-gap"><summary className="button small secondary">Termin hinzufügen oder ändern</summary>
+          <form action={addSlotAction} className="form-grid top-gap"><input type="hidden" name="contractId" value={current.id} />
+            <SlotFields defaultDuration={current.tariff.durationMinutes} locations={locations} />
+            <Field label="Gilt ab"><input type="date" name="validFrom" defaultValue={today} /></Field>
+            <label className="check-control compact"><input type="checkbox" name="replaceExisting" defaultChecked={current.slots.length > 0} /><span>Ersetzt die bisherigen Termine</span></label>
+            <div className="form-actions field-wide"><SubmitButton>Speichern</SubmitButton></div>
+          </form>
+        </details>
+        <details className="top-gap"><summary className="button small secondary">Vertrag bearbeiten</summary>
+          <form action={updateContractAction} className="form-grid top-gap"><input type="hidden" name="id" value={current.id} />
+            <Field label="Tarif" wide><select name="tariffId" defaultValue={current.tariffId}>{[current.tariff, ...tariffs.filter((tariff) => tariff.id !== current.tariffId)].map((tariff) => <option key={tariff.id} value={tariff.id}>{tariff.name}</option>)}</select></Field>
+            <ContractRefs subjects={subjects} locations={locations} subjectId={current.subjectId} locationId={current.locationId} />
+            <Field label="Kündigungsfrist (Wochen)"><input name="noticeWeeks" inputMode="numeric" defaultValue={current.noticeWeeks} /></Field>
+            <Field label="Abweichender Preis (€)"><input name="priceOverride" inputMode="decimal" defaultValue={current.priceCentsOverride !== null ? (current.priceCentsOverride / 100).toFixed(2).replace(".", ",") : ""} /></Field>
+            <Field label="Status"><select name="status" defaultValue={current.status}><option value="ACTIVE">Aktiv</option><option value="PAUSED">Pausiert</option></select></Field>
+            <Field label="Notizen" wide><textarea name="notes" rows={2} defaultValue={current.notes ?? ""} /></Field>
+            <div className="form-actions field-wide"><SubmitButton>Speichern</SubmitButton></div>
+          </form>
+        </details>
+        <details className="top-gap"><summary className="button small secondary">Vertrag beenden</summary>
+          <form action={endContractAction} className="inline-form top-gap"><input type="hidden" name="id" value={current.id} />
+            <label className="field"><span>Letzter Unterrichtstag</span><input type="date" name="endDate" required defaultValue={earliestEndDate(today, current.noticeWeeks)} /></label>
+            <SubmitButton className="button small primary">Beenden</SubmitButton>
+          </form>
+        </details>
+      </> : null}
+      <p className="top-gap"><Link className="button small secondary" href="/unterricht?bereich=vertraege">Schließen</Link></p>
+    </div> : null}
+
+    {contracts.length ? <div className="data-table-wrap top-gap"><table className="data-table"><thead><tr><th>Schüler</th><th>Tarif</th><th>Termin</th><th>Beginn</th><th>Status</th></tr></thead><tbody>
+      {contracts.map((contract) => {
+        const slot = contract.slots.find((candidate) => !candidate.validUntil || dayKey(candidate.validUntil) >= today);
+        return <tr key={contract.id}>
+          <td><Link className="row-link" href={`/unterricht?bereich=vertraege&vertrag=${contract.id}`}>{contract.student.lastName}, {contract.student.firstName}</Link>{contract.subject ? <small> · {contract.subject.name}</small> : null}</td>
+          <td>{contract.tariff.name}</td>
+          <td>{slot ? `${WEEKDAYS[slot.weekday - 1].slice(0, 2)} ${slot.startTime}` : "–"}</td>
+          <td>{shortDate(dayKey(contract.startDate), false)}</td>
+          <td>{contract.status === "ENDED" ? "Beendet" : contract.status === "PAUSED" ? "Pausiert" : contract.endDate ? `Gekündigt zum ${shortDate(dayKey(contract.endDate), false)}` : "Aktiv"}</td>
+        </tr>;
+      })}
+    </tbody></table></div> : <div className="panel-empty">Noch keine Unterrichtsverträge.</div>}
+  </section>;
+}
+
+function ContractRefs({ subjects, locations, subjectId, locationId }: { subjects: Array<{ id: string; name: string }>; locations: Array<{ id: string; name: string }>; subjectId?: string | null; locationId?: string | null }) {
+  return <>
+    <Field label="Fach"><select name="subjectId" defaultValue={subjectId ?? ""}><option value="">Wie im Tarif</option>{subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></Field>
+    <Field label="Unterrichtsort"><select name="locationId" defaultValue={locationId ?? ""}><option value="">Nicht festgelegt</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></Field>
+  </>;
+}
+
+function SlotFields({ defaultDuration, locations }: { defaultDuration?: number; locations?: Array<{ id: string; name: string }> }) {
+  return <>
+    <Field label="Wochentag"><select name="weekday" defaultValue=""><option value="">–</option>{WEEKDAYS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select></Field>
+    <Field label="Uhrzeit"><input type="time" name="startTime" step={300} /></Field>
+    <Field label="Dauer (Minuten)" hint={defaultDuration ? undefined : "Leer lassen für die Dauer aus dem Tarif"}><input name="durationMinutes" inputMode="numeric" defaultValue={defaultDuration ?? ""} /></Field>
+    {locations ? <Field label="Ort für diesen Termin"><select name="locationId" defaultValue=""><option value="">Wie im Vertrag</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></Field> : null}
+  </>;
+}
+
+// ---------------------------------------------------------------- Tarife
+
+type TariffRow = { id: string; name: string; subjectId: string | null; kind: string; durationMinutes: number; billingMode: string; priceCents: number; taxRule: string; notes: string | null; active: boolean };
+
+function TariffFields({ tariff, subjects }: { tariff?: TariffRow; subjects: Array<{ id: string; name: string }> }) {
+  return <>
+    <Field label="Bezeichnung" wide><input name="name" required defaultValue={tariff?.name} placeholder="z. B. Klavier Einzel 45 Minuten" /></Field>
+    <Field label="Unterrichtsart"><select name="kind" defaultValue={tariff?.kind ?? "SINGLE"}>{Object.entries(TARIFF_KINDS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></Field>
+    <Field label="Fach"><select name="subjectId" defaultValue={tariff?.subjectId ?? ""}><option value="">Alle Fächer</option>{subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></Field>
+    <Field label="Dauer (Minuten)"><input name="durationMinutes" inputMode="numeric" defaultValue={tariff?.durationMinutes ?? 45} /></Field>
+    <Field label="Abrechnung"><select name="billingMode" defaultValue={tariff?.billingMode ?? "MONTHLY"}>{Object.entries(BILLING_MODES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></Field>
+    <Field label="Preis (€)"><input name="price" required inputMode="decimal" defaultValue={tariff ? (tariff.priceCents / 100).toFixed(2).replace(".", ",") : ""} placeholder="z. B. 85,00" /></Field>
+    <Field label="Umsatzsteuer" hint="Unterricht ist in der Regel nach § 4 Nr. 21 befreit"><select name="taxRule" defaultValue={tariff?.taxRule ?? "EXEMPT_4_21"}>{Object.entries(TAX_RULES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></Field>
+    <Field label="Hinweise" wide><textarea name="notes" rows={2} defaultValue={tariff?.notes ?? ""} /></Field>
+    {tariff ? <><input type="hidden" name="activePresent" value="1" /><label className="check-control compact"><input type="checkbox" name="active" defaultChecked={tariff.active} /><span>Aktiv</span></label></> : null}
+  </>;
+}
+
+async function Tarife({ programId, editId, canManage }: { programId: string; editId?: string; canManage: boolean }) {
+  const db = getDb();
+  const [tariffs, subjects] = await Promise.all([
+    db.msTariff.findMany({ where: { programId }, include: { subject: true, _count: { select: { contracts: true } } }, orderBy: [{ active: "desc" }, { name: "asc" }] }),
+    db.msSubject.findMany({ where: { programId, active: true }, orderBy: { name: "asc" } }),
+  ]);
+  const editing = editId ? tariffs.find((tariff) => tariff.id === editId) : undefined;
+  return <section className="work-panel">
+    <div className="panel-heading"><div><Tags size={18} /><h2>Tarife</h2></div>
+      {canManage ? <details className="popover wide"><summary className="button small primary"><Plus size={15} />Neu</summary>
+        <form action={createTariffAction} className="popover-panel form-grid"><h3>Neuer Tarif</h3><TariffFields subjects={subjects} /><div className="form-actions field-wide"><SubmitButton>Anlegen</SubmitButton></div></form>
+      </details> : null}
+    </div>
+    {editing && canManage ? <form action={updateTariffAction} className="form-grid work-panel top-gap">
+      <h3 className="field-wide">„{editing.name}“ bearbeiten</h3><input type="hidden" name="id" value={editing.id} />
+      <TariffFields tariff={editing} subjects={subjects} />
+      <p className="ms-muted field-wide">Preisänderungen gelten für alle Verträge mit diesem Tarif ohne abweichenden Preis.</p>
+      <div className="form-actions field-wide"><Link className="button secondary" href="/unterricht?bereich=tarife">Schließen</Link><SubmitButton>Speichern</SubmitButton></div>
+    </form> : null}
+    {tariffs.length ? <div className="data-table-wrap top-gap"><table className="data-table"><thead><tr><th>Tarif</th><th>Art</th><th>Dauer</th><th>Preis</th><th>Steuer</th><th>Verträge</th></tr></thead><tbody>
+      {tariffs.map((tariff) => <tr key={tariff.id}>
+        <td>{canManage ? <Link className="row-link" href={`/unterricht?bereich=tarife&tarif=${tariff.id}`}>{tariff.name}</Link> : tariff.name}{tariff.subject ? <small> · {tariff.subject.name}</small> : null}{tariff.active ? null : <small> · inaktiv</small>}</td>
+        <td>{label(TARIFF_KINDS, tariff.kind)}</td>
+        <td>{tariff.durationMinutes} min</td>
+        <td>{formatCents(tariff.priceCents)} {label(BILLING_MODES, tariff.billingMode).toLowerCase()}</td>
+        <td>{tariff.taxRule === "EXEMPT_4_21" ? "§ 4 Nr. 21" : "§ 19"}</td>
+        <td>{tariff._count.contracts}</td>
+      </tr>)}
+    </tbody></table></div> : <div className="panel-empty">Noch keine Tarife. Zum Beispiel „Einzelunterricht 45 Minuten, 85 € monatlich“.</div>}
+  </section>;
+}
+
+// ---------------------------------------------------------------- Ferien
+
+async function Ferien({ programId, canManage }: { programId: string; canManage: boolean }) {
+  const holidays = await getDb().msHoliday.findMany({ where: { programId }, orderBy: { startDate: "desc" } });
+  const today = dayKey(new Date());
+  return <section className="work-panel">
+    <div className="panel-heading"><div><CalendarOff size={18} /><h2>Ferien und freie Tage</h2></div></div>
+    <p className="ms-muted">In diesen Zeiträumen fällt der feste Unterricht automatisch aus.</p>
+    {canManage ? <form action={createHolidayAction} className="form-grid top-gap">
+      <Field label="Bezeichnung"><input name="name" required placeholder="z. B. Sommerferien" /></Field>
+      <Field label="Art"><select name="kind" defaultValue="SCHOOL_HOLIDAY">{Object.entries(HOLIDAY_KINDS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></Field>
+      <Field label="Von"><input type="date" name="startDate" required /></Field>
+      <Field label="Bis" hint="Leer lassen bei einem einzelnen Tag"><input type="date" name="endDate" /></Field>
+      <div className="form-actions field-wide"><SubmitButton>Eintragen</SubmitButton></div>
+    </form> : null}
+    {holidays.length ? <ul className="ms-lessons top-gap">{holidays.map((holiday) => {
+      const start = dayKey(holiday.startDate);
+      const end = dayKey(holiday.endDate);
+      return <li key={holiday.id} className={end < today ? "ms-lesson ms-lesson-off" : "ms-lesson"}>
+        <span className="ms-time">{start === end ? shortDate(start, false) : `${shortDate(start, false)} – ${shortDate(end, false)}`}</span>
+        <span className="ms-who">{holiday.name}</span>
+        <span className="ms-state">{label(HOLIDAY_KINDS, holiday.kind)}</span>
+        {canManage ? <form action={deleteHolidayAction} className="ms-actions"><input type="hidden" name="id" value={holiday.id} /><SubmitButton className="button small ghost">Entfernen</SubmitButton></form> : null}
+      </li>;
+    })}</ul> : <div className="panel-empty">Noch keine Ferien eingetragen.</div>}
+  </section>;
+}

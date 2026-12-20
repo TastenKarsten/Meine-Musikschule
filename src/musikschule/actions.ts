@@ -1,56 +1,9 @@
 "use server";
 // Musikschule: Server-Aktionen für die Stammdaten.
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { requirePermission, type Permission } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
+import { actor, checked, date, optional, run, safeReturn, text } from "@/musikschule/form-helpers";
 import { assignBillingParty, createBillingParty, createBillingPartyFromPerson, createLocation, createSubject, savePersonDetails, setSubjectActive, updateBillingParty, updateLocation, type BillingPartyInput, type LocationInput } from "@/musikschule/stammdaten-service";
-
-async function actor(permission: Permission) {
-  return (await requirePermission(permission)).username;
-}
-
-function text(formData: FormData, key: string) {
-  const value = formData.get(key);
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function optional(formData: FormData, key: string) {
-  return text(formData, key) || null;
-}
-
-function checked(formData: FormData, key: string) {
-  return formData.get(key) === "on" || formData.get(key) === "true";
-}
-
-function date(formData: FormData, key: string) {
-  const value = text(formData, key);
-  return value ? new Date(`${value}T12:00:00`) : null;
-}
-
-function message(error: unknown) {
-  return error instanceof Error ? error.message : "Der Vorgang konnte nicht abgeschlossen werden.";
-}
-
-function withMessage(path: string, kind: "success" | "error", text: string) {
-  return `${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(text)}`;
-}
-
-function safeReturn(formData: FormData, fallback: string) {
-  const value = text(formData, "returnTo");
-  return value.startsWith("/") && !value.startsWith("//") ? value : fallback;
-}
-
-async function run(path: string, success: string, work: () => Promise<unknown>) {
-  try {
-    await work();
-  } catch (error) {
-    redirect(withMessage(path, "error", message(error)));
-  }
-  revalidatePath(path.split("?")[0]);
-  redirect(withMessage(path, "success", success));
-}
 
 // ---------------------------------------------------------------- Person
 

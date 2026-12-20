@@ -75,6 +75,11 @@ const BACKUP_TABLES = [
   ["ms_student_billing", "MsStudentBilling"],
   ["ms_locations", "MsLocation"],
   ["ms_subjects", "MsSubject"],
+  ["ms_tariffs", "MsTariff"],
+  ["ms_contracts", "MsContract"],
+  ["ms_lesson_slots", "MsLessonSlot"],
+  ["ms_holidays", "MsHoliday"],
+  ["ms_lesson_exceptions", "MsLessonException"],
 ] as const;
 
 async function buildArchive() {

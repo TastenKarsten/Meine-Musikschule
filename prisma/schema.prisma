@@ -341,6 +341,9 @@ model Program {
   msBillingParties      MsBillingParty[]
   msLocations           MsLocation[]
   msSubjects            MsSubject[]
+  msTariffs             MsTariff[]
+  msContracts           MsContract[]
+  msHolidays            MsHoliday[]
 }
 
 model StaffUser {
@@ -421,14 +424,14 @@ model PortalPasswordResetRequest {
 }
 
 model AuthenticationThrottle {
-  id             String   @id
-  scope          String
-  identifierHash String
-  failedAttempts Int      @default(0)
-  windowStartedAt DateTime @default(now())
-  blockedUntil   DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              String    @id
+  scope           String
+  identifierHash  String
+  failedAttempts  Int       @default(0)
+  windowStartedAt DateTime  @default(now())
+  blockedUntil    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@unique([scope, identifierHash])
   @@index([updatedAt])
@@ -447,15 +450,15 @@ model BackupRecord {
 }
 
 model MigrationRun {
-  id          String             @id
+  id          String              @id
   programId   String
   source      String
-  status      MigrationRunStatus @default(COMPLETED)
+  status      MigrationRunStatus  @default(COMPLETED)
   actor       String
   cutoverAt   DateTime
   summaryJson String
-  completedAt DateTime           @default(now())
-  program     Program            @relation(fields: [programId], references: [id], onDelete: Cascade)
+  completedAt DateTime            @default(now())
+  program     Program             @relation(fields: [programId], references: [id], onDelete: Cascade)
   sources     MigrationSource[]
   issues      MigrationIssue[]
   references  ExternalReference[]
@@ -539,6 +542,7 @@ model Person {
   msDetails            MsPersonDetails?
   msBillingAssignment  MsStudentBilling?
   msBillingParties     MsBillingParty[]
+  msContracts          MsContract[]
 
   @@index([programId, status])
   @@index([programId, lastName, firstName])
@@ -1501,31 +1505,131 @@ model MsStudentBilling {
 
 /// Unterrichtsort: Hausbesuch, Schule, Kita, eigener Raum oder online.
 model MsLocation {
-  id         String   @id
+  id         String         @id
   programId  String
   name       String
-  kind       String   @default("HOME_VISIT")
+  kind       String         @default("HOME_VISIT")
   street     String?
   postalCode String?
   city       String?
-  distanceKm Float    @default(0)
+  distanceKm Float          @default(0)
   notes      String?
-  active     Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  program    Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+  active     Boolean        @default(true)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  program    Program        @relation(fields: [programId], references: [id], onDelete: Restrict)
+  contracts  MsContract[]
+  slots      MsLessonSlot[]
 
   @@index([programId, active, name])
 }
 
 /// Unterrichtsfach bzw. Instrument.
 model MsSubject {
+  id        String       @id
+  programId String
+  name      String
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  program   Program      @relation(fields: [programId], references: [id], onDelete: Restrict)
+  tariffs   MsTariff[]
+  contracts MsContract[]
+
+  @@unique([programId, name])
+}
+
+// Musikschule Phase 3: Unterricht. Beträge in Cent, Datumsfelder als Kalendertag (12:00 Ortszeit).
+model MsTariff {
+  id              String       @id
+  programId       String
+  name            String
+  subjectId       String?
+  kind            String       @default("SINGLE")
+  durationMinutes Int          @default(45)
+  billingMode     String       @default("MONTHLY")
+  priceCents      Int
+  taxRule         String       @default("EXEMPT_4_21")
+  notes           String?
+  active          Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  program         Program      @relation(fields: [programId], references: [id], onDelete: Restrict)
+  subject         MsSubject?   @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  contracts       MsContract[]
+
+  @@index([programId, active, name])
+}
+
+model MsContract {
+  id                 String              @id
+  programId          String
+  studentPersonId    String
+  tariffId           String
+  subjectId          String?
+  locationId         String?
+  startDate          DateTime
+  endDate            DateTime?
+  noticeWeeks        Int                 @default(6)
+  priceCentsOverride Int?
+  status             String              @default("ACTIVE")
+  notes              String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  program            Program             @relation(fields: [programId], references: [id], onDelete: Restrict)
+  student            Person              @relation(fields: [studentPersonId], references: [id], onDelete: Restrict)
+  tariff             MsTariff            @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  subject            MsSubject?          @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  location           MsLocation?         @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  slots              MsLessonSlot[]
+  exceptions         MsLessonException[]
+
+  @@index([programId, status])
+  @@index([studentPersonId])
+}
+
+model MsLessonSlot {
+  id              String      @id
+  contractId      String
+  weekday         Int
+  startTime       String
+  durationMinutes Int
+  locationId      String?
+  validFrom       DateTime
+  validUntil      DateTime?
+  createdAt       DateTime    @default(now())
+  contract        MsContract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  location        MsLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([contractId])
+  @@index([weekday, startTime])
+}
+
+model MsHoliday {
   id        String   @id
   programId String
   name      String
-  active    Boolean  @default(true)
+  kind      String   @default("SCHOOL_HOLIDAY")
+  startDate DateTime
+  endDate   DateTime
   createdAt DateTime @default(now())
   program   Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
 
-  @@unique([programId, name])
+  @@index([programId, startDate])
+}
+
+model MsLessonException {
+  id             String     @id
+  contractId     String
+  date           String
+  kind           String
+  makeUpRequired Boolean    @default(false)
+  newDate        String?
+  newStartTime   String?
+  note           String?
+  createdBy      String
+  createdAt      DateTime   @default(now())
+  contract       MsContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, date])
+  @@index([newDate])
 }
