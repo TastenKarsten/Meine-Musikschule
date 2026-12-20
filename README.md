@@ -4,34 +4,49 @@ Verwaltungssoftware für eine private, mobile Musikschule. Läuft zunächst **lo
 
 Grundlage ist das Open-Source-Projekt [Band Office](https://github.com/band-office/band-office) (Apache-2.0). Was gegenüber dem Original geändert wurde, steht in [AENDERUNGEN.md](./AENDERUNGEN.md).
 
-## Starten auf dem Mac
+## Installieren auf dem Mac
 
-Einmalig vorbereiten:
+Einmalig:
 
-1. [Node.js](https://nodejs.org) in Version 22 (LTS) installieren.
-2. Dieses Repository herunterladen (grüner Knopf „Code“ → „Download ZIP“ oder `git clone`).
+1. [Node.js](https://nodejs.org/de/download) installieren: „macOS Installer (.pkg)“, Version 22 (LTS).
+2. Das Programm **Terminal** öffnen (Spotlight: ⌘ + Leertaste, „Terminal“ tippen) und diese eine Zeile einfügen, dann Enter:
 
-Danach jedes Mal:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/TastenKarsten/Meine-Musikschule/main/scripts/installieren.sh | bash
+   ```
 
-- Im Finder doppelt auf **`start-musikschule.command`** klicken.
+   Das lädt die Musikschule nach `~/MobileMusikschule` und legt zwei Startsymbole auf den Schreibtisch.
+   Dieselbe Zeile holt später auch neue Versionen. Deine Daten bleiben dabei erhalten.
+
+## Starten
+
+- Auf dem Schreibtisch doppelt auf **„Musikschule starten“** klicken.
   Beim ersten Mal installiert das Skript alles Nötige und richtet die Datenbank ein (dauert ein paar Minuten).
 - Der Browser öffnet sich automatisch unter <http://localhost:3000>.
 - Beim allerersten Start legst du dein Konto an (Passwort mit mindestens 12 Zeichen). „Leeres Programm“ wählen, nicht die Demo.
 - Zum Beenden das Terminal-Fenster schließen.
 
+### Schon als ZIP heruntergeladen?
+
+macOS blockiert Startdateien aus einem ZIP-Download aus dem Internet („kann nicht geöffnet werden“). Am einfachsten die Installationszeile oben verwenden. Alternativ im Terminal:
+
+```bash
+bash ~/Downloads/Meine-Musikschule-main/start-musikschule-wlan.command
+```
+
+(Pfad an den Ort anpassen, an dem der entpackte Ordner liegt. Den Ordner kann man auch ins Terminal-Fenster ziehen.)
+
 ### Auf iPhone und iPad (im WLAN zu Hause)
 
-- Auf dem Mac statt dessen **`start-musikschule-wlan.command`** doppelklicken.
+- Auf dem Mac statt dessen **„Musikschule starten (iPhone und iPad)“** doppelklicken.
 - Das Terminal zeigt eine Adresse wie `http://Karstens-MacBook.local:3000`. Diese in Safari auf iPhone oder iPad öffnen.
 - In Safari Teilen-Symbol → **„Zum Home-Bildschirm“**. Dann startet die Musikschule wie eine App.
 - Der Mac muss dafür eingeschaltet sein und die App laufen. Beim ersten Start fragt macOS, ob eingehende Verbindungen erlaubt werden: „Erlauben“.
 - Die Verbindung im WLAN ist nicht zusätzlich verschlüsselt (http). Nur im eigenen, mit Passwort geschützten WLAN nutzen. Unterwegs-Zugriff folgt später (Phase 8).
 
-Falls macOS das Skript blockiert: Rechtsklick → „Öffnen“.
-
 ## Wo liegen die Daten?
 
-- Datenbank: `data/musikschule.db` im Programmordner
+- Datenbank: `~/MobileMusikschule/data/musikschule.db`
 - Verschlüsselte Sicherung: in der App unter **Einstellungen → Sicherung**. Die Sicherung bitte auf eine externe Platte oder in einen Cloud-Ordner legen.
 - FileVault (Festplattenverschlüsselung) auf dem Mac sollte eingeschaltet sein.
 
