@@ -71,3 +71,18 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/musikschule/ferien-thueringen.ts` (neu): Schulferien Thüringen 2027 und 2028, Feiertage per Osterformel
 - `src/musikschule/unterricht-service.ts`, `unterricht-actions.ts`, `src/app/(director)/unterricht/page.tsx`: Knopf „Schulferien und Feiertage Thüringen übernehmen“
 - `tests/musikschule-*.test.ts`: eigene Test-Musikschule statt der Demodaten, damit die Reihenfolge der Testdateien keine Rolle spielt
+
+## Phase 4 – Abrechnung
+
+- `prisma/schema.prisma`: neue Tabellen `MsInvoiceSettings`, `MsNumberSequence`, `MsInvoice`, `MsInvoiceLine`, `MsPayment`, `MsReminder`, `MsDirectDebitBatch`; in `Program` und `MsBillingParty` nur Rückverweise
+- `prisma/migrations/20261220190000_musikschule_abrechnung` (neu): legt nur neue Tabellen an
+- `src/musikschule/abrechnung.ts`, `abrechnung-felder.ts` (neu): Nummernkreis, Prüfsumme, Steuervermerke, SEPA-XML (pain.008.001.08 und .02), CSV-Import (StarMoney)
+- `src/musikschule/abrechnung-service.ts`, `abrechnung-actions.ts`, `abrechnung-anzeige.ts` (neu): Rechnungslauf, Entwürfe, Festschreiben, Storno, Zahlungen, Mahnstufen, Sammellastschrift, Adressbuch-Import
+- `src/musikschule/form-helpers.ts`: `run` kann Meldung und Ziel nach der Arbeit bestimmen
+- `src/app/(director)/abrechnung/` (neu): Übersicht und Rechnungsseite; `src/app/druck/rechnung/[id]` (neu): Druckansicht A4; `src/app/api/musikschule/lastschrift/[id]` (neu): XML-Download
+- `src/musikschule/components/import-starmoney.tsx`, `print-button.tsx` (neu)
+- `src/components/app-shell.tsx`: Menüpunkt „Abrechnung“
+- `src/app/api/backup/route.ts`: neue Tabellen im lesbaren Export
+- `src/app/globals.css`: Druckansicht und Kleinigkeiten
+- `scripts/test-desktop-runtime.mjs`: erwartete Migrationen ergänzt
+- `tests/musikschule-abrechnung.test.ts` (neu)

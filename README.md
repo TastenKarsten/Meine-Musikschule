@@ -44,6 +44,16 @@ bash ~/Downloads/Meine-Musikschule-main/start-musikschule-wlan.command
 - Der Mac muss dafür eingeschaltet sein und die App laufen. Beim ersten Start fragt macOS, ob eingehende Verbindungen erlaubt werden: „Erlauben“.
 - Die Verbindung im WLAN ist nicht zusätzlich verschlüsselt (http). Nur im eigenen, mit Passwort geschützten WLAN nutzen. Unterwegs-Zugriff folgt später (Phase 8).
 
+## Abrechnung mit StarMoney
+
+1. **Abrechnung → Einstellungen**: Anschrift, Steuernummer, IBAN und Gläubiger-ID eintragen.
+2. **Abrechnung → Import aus StarMoney** (einmalig): In StarMoney das Adressbuch als CSV exportieren und hier hochladen. Nach der Vorschau werden daraus Rechnungsempfänger mit IBAN und Mandat.
+3. Unter **Personen** jedem Schüler seinen Rechnungsempfänger zuordnen.
+4. Monatlich: **Rechnungslauf** → Entwürfe prüfen → **Alle festschreiben**.
+5. **Sammellastschrift** → Datei erstellen und herunterladen. In StarMoney (unter Parallels): Sammelaufträge → Import → Datei wählen, prüfen, senden.
+
+Festgeschriebene Rechnungen lassen sich nicht mehr ändern, nur stornieren (GoBD). Die Druckansicht speichert in Safari über „Drucken“ → „Als PDF sichern“.
+
 ## Wo liegen die Daten?
 
 - Datenbank: `~/MobileMusikschule/data/musikschule.db`
@@ -75,7 +85,7 @@ npm test         # Unit-Tests mit erfundenen Demodaten
 | 1 | Deutsche Oberfläche, Euro, deutsches Datumsformat, iPhone/iPad im WLAN ✅ |
 | 2 | Stammdaten: Adressen, Rechnungsempfänger, Unterrichtsorte ✅ |
 | 3 | Unterricht: Tarife, Verträge, Stundenplan, Ferien, Ausfälle ✅ |
-| 4 | Abrechnung: Rechnungen (GoBD), SEPA, Mahnungen |
+| 4 | Abrechnung: Rechnungen (GoBD), SEPA-Sammellastschrift für StarMoney, Mahnungen ✅ |
 | 5 | Steuer: Ausgaben, Fahrtenbuch, EÜR-Export für WISO |
 | 6 | E-Rechnung (ZUGFeRD/XRechnung) |
 | 7 | Automatische Sicherung, Datenschutz-Werkzeuge |

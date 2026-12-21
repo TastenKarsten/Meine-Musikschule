@@ -25,6 +25,7 @@ import {
   FlaskConical,
   Database,
   GraduationCap,
+  ReceiptEuro,
 } from "lucide-react";
 import { logoutAction } from "@/app/auth-actions";
 import { BrandMark } from "@/components/brand-mark";
@@ -35,6 +36,7 @@ import { titleCase } from "@/lib/format";
 const navigation = [
   { href: "/today", label: "Heute", icon: Gauge },
   { href: "/unterricht", label: "Unterricht", icon: GraduationCap, permissions: ["VIEW_PEOPLE"] as Permission[] }, // Musikschule
+  { href: "/abrechnung", label: "Abrechnung", icon: ReceiptEuro, permissions: ["VIEW_FINANCIALS"] as Permission[] }, // Musikschule
   { href: "/roster", label: "Personen", icon: Users, permissions: ["VIEW_PEOPLE"] as Permission[] },
   { href: "/groups", label: "Gruppen", icon: UsersRound, permissions: ["VIEW_GROUPS"] as Permission[] },
   { href: "/financials", label: "Finanzen", icon: WalletCards, permissions: ["VIEW_FINANCIALS"] as Permission[] },
