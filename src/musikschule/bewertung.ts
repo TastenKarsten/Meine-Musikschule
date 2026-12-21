@@ -71,23 +71,28 @@ export function composeReport(modules: TextModule[], ratings: Ratings, values: P
   for (const key of Object.keys(CRITERIA) as Criterion[]) {
     const level = ratings[key];
     if (level === undefined) continue;
-    const module = pick(key, level);
-    if (module) middle.push(module.text);
+    const found = pick(key, level);
+    if (found) middle.push(found.text);
   }
   if (middle.length) paragraphs.push(middle.join(" "));
-  if (values.repertoire) { const module = pick("REPERTOIRE", null); if (module) paragraphs.push(module.text); }
-  if (values.goals) { const module = pick("GOALS", null); if (module) paragraphs.push(module.text); }
+  if (values.repertoire) { const found = pick("REPERTOIRE", null); if (found) paragraphs.push(found.text); }
+  if (values.goals) { const found = pick("GOALS", null); if (found) paragraphs.push(found.text); }
   const closing = pick("CLOSING", null);
   if (closing) paragraphs.push(closing.text);
   return paragraphs.map((paragraph) => fillPlaceholders(paragraph, values)).join("\n\n");
 }
 
-/** Ersetzt Vor- und Nachnamen vor dem Versand an eine KI durch einen Platzhalter und stellt sie danach wieder her. */
+/**
+ * Ersetzt Vor- und Nachnamen vor dem Versand an eine KI durch einen Platzhalter und stellt danach den Vornamen wieder her.
+ * Auch gebeugte Formen wie „Fenjas“ werden erfasst; Umlaute am Wortanfang werden berücksichtigt.
+ */
 export function pseudonymize(text: string, firstName: string, lastName: string) {
   const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const start = "(?<![\\p{L}\\p{N}])";
   let result = text;
-  if (lastName) result = result.replace(new RegExp(`${escape(firstName)}\\s+${escape(lastName)}`, "g"), "[SCHÜLER]");
-  if (firstName) result = result.replace(new RegExp(`\\b${escape(firstName)}\\b`, "g"), "[SCHÜLER]");
+  if (firstName && lastName) result = result.replace(new RegExp(`${start}${escape(firstName)}\\s+${escape(lastName)}`, "gu"), "[SCHÜLER]");
+  if (firstName) result = result.replace(new RegExp(`${start}${escape(firstName)}`, "gu"), "[SCHÜLER]");
+  if (lastName) result = result.replace(new RegExp(`${start}${escape(lastName)}`, "gu"), "[SCHÜLER]");
   return { text: result, restore: (value: string) => value.replace(/\[SCHÜLER\]/g, firstName) };
 }
 

@@ -54,8 +54,6 @@ CREATE TABLE "MsAiSettings" (
     "provider" TEXT NOT NULL DEFAULT 'NONE',
     "ollamaUrl" TEXT NOT NULL DEFAULT 'http://127.0.0.1:11434',
     "ollamaModel" TEXT NOT NULL DEFAULT 'gemma3:12b',
-    "anthropicModel" TEXT NOT NULL DEFAULT 'claude-haiku-5-5',
-    "anthropicKey" TEXT,
     "updatedAt" DATETIME NOT NULL,
     CONSTRAINT "MsAiSettings_programId_fkey" FOREIGN KEY ("programId") REFERENCES "Program" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );

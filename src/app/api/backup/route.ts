@@ -90,6 +90,7 @@ const BACKUP_TABLES = [
   ["ms_assessments", "MsAssessment"],
   ["ms_text_modules", "MsTextModule"],
   ["ms_report_cards", "MsReportCard"],
+  ["ms_ai_settings", "MsAiSettings"],
 ] as const;
 
 async function buildArchive() {

@@ -54,6 +54,14 @@ bash ~/Downloads/Meine-Musikschule-main/start-musikschule-wlan.command
 
 Festgeschriebene Rechnungen lassen sich nicht mehr ändern, nur stornieren (GoBD). Die Druckansicht speichert in Safari über „Drucken“ → „Als PDF sichern“.
 
+## Bewertung und Zeugnisse
+
+1. **Bewertung → Schüler** wählen und den **Lernstand** erfassen: sieben Kriterien in Stufen von 1 (Erste Schritte) bis 5, dazu Stärken, Repertoire und Ziele. Jeder neue Lernstand zeigt den Fortschritt zum vorherigen.
+2. **Neues Zeugnis**: Der Entwurf wird aus dem neuesten Lernstand und den **Textbausteinen** zusammengesetzt. Bausteine lassen sich unter „Textbausteine“ anpassen.
+3. Text bearbeiten, auf Wunsch **mit lokaler KI überarbeiten**, dann **abschließen** und drucken.
+
+Die KI ist ausgeschaltet, bis sie unter **Bewertung → KI** eingeschaltet wird. Sie läuft kostenlos auf dem Mac mit [Ollama](https://ollama.com) (`ollama pull gemma3:12b`). Es werden nur Adressen im eigenen Netz angenommen, und der Name wird vor der Übergabe durch einen Platzhalter ersetzt.
+
 ## Wo liegen die Daten?
 
 - Datenbank: `~/MobileMusikschule/data/musikschule.db`

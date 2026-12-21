@@ -1843,12 +1843,10 @@ model MsReportCard {
 }
 
 model MsAiSettings {
-  programId      String   @id
-  provider       String   @default("NONE")
-  ollamaUrl      String   @default("http://127.0.0.1:11434")
-  ollamaModel    String   @default("gemma3:12b")
-  anthropicModel String   @default("claude-haiku-5-5")
-  anthropicKey   String?
-  updatedAt      DateTime @updatedAt
-  program        Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+  programId   String   @id
+  provider    String   @default("NONE")
+  ollamaUrl   String   @default("http://127.0.0.1:11434")
+  ollamaModel String   @default("gemma3:12b")
+  updatedAt   DateTime @updatedAt
+  program     Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
 }
