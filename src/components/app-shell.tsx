@@ -27,6 +27,7 @@ import {
   GraduationCap,
   ReceiptEuro,
   NotebookPen,
+  Calculator,
 } from "lucide-react";
 import { logoutAction } from "@/app/auth-actions";
 import { BrandMark } from "@/components/brand-mark";
@@ -39,6 +40,7 @@ const navigation = [
   { href: "/unterricht", label: "Unterricht", icon: GraduationCap, permissions: ["VIEW_PEOPLE"] as Permission[] }, // Musikschule
   { href: "/abrechnung", label: "Abrechnung", icon: ReceiptEuro, permissions: ["VIEW_FINANCIALS"] as Permission[] }, // Musikschule
   { href: "/bewertung", label: "Bewertung", icon: NotebookPen, permissions: ["VIEW_NOTES"] as Permission[] }, // Musikschule
+  { href: "/steuer", label: "Steuer", icon: Calculator, permissions: ["VIEW_FINANCIALS"] as Permission[] }, // Musikschule
   { href: "/roster", label: "Personen", icon: Users, permissions: ["VIEW_PEOPLE"] as Permission[] },
   { href: "/groups", label: "Gruppen", icon: UsersRound, permissions: ["VIEW_GROUPS"] as Permission[] },
   { href: "/financials", label: "Finanzen", icon: WalletCards, permissions: ["VIEW_FINANCIALS"] as Permission[] },

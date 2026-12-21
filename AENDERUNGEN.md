@@ -98,3 +98,13 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/components/app-shell.tsx`: Menüpunkt „Bewertung“
 - `src/app/api/backup/route.ts`, `scripts/test-desktop-runtime.mjs`, `src/app/globals.css`: neue Tabellen, Migration, Gestaltung
 - `tests/musikschule-bewertung.test.ts` (neu)
+
+## Phase 5 – Steuer
+
+- `prisma/schema.prisma`: neue Tabellen `MsExpense`, `MsReceipt` (Beleg als Datei in der Datenbank, damit er in der Sicherung steckt), `MsTrip`; in `Program` und `MsLocation` nur Rückverweise
+- `prisma/migrations/20261221080000_musikschule_steuer` (neu): legt nur neue Tabellen an
+- `src/musikschule/steuer.ts`, `steuer-service.ts`, `steuer-actions.ts` (neu): Ausgaben mit Beleg, Fahrtenbuch mit Vorschlägen aus dem Stundenplan, EÜR nach Zuflussprinzip, Kleinunternehmergrenze, ZIP-Export für WISO Steuer
+- `src/app/(director)/steuer/` (neu): Übersicht (EÜR), Ausgaben, Fahrtenbuch; `src/app/api/musikschule/beleg/[id]` und `steuerexport/[jahr]` (neu)
+- `src/components/app-shell.tsx`: Menüpunkt „Steuer“
+- `src/app/api/backup/route.ts`, `scripts/test-desktop-runtime.mjs`, `src/app/globals.css`: neue Tabellen, Migration, Gestaltung
+- `tests/musikschule-steuer.test.ts` (neu)

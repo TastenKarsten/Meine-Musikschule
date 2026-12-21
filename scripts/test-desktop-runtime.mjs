@@ -156,7 +156,7 @@ const snapshotsDirectory = path.join(workDirectory, "snapshots");
 try {
   const freshPath = path.join(workDirectory, "fresh", "bandos.db");
   const firstRun = await runDesktopMigrations({ databasePath: freshPath, migrationsDirectory, snapshotsDirectory });
-  assert.equal(firstRun.applied.length, 16); // Musikschule: +4 eigene Migrationen
+  assert.equal(firstRun.applied.length, 17); // Musikschule: +5 eigene Migrationen
   const secondRun = await runDesktopMigrations({ databasePath: freshPath, migrationsDirectory, snapshotsDirectory });
   assert.deepEqual(secondRun.applied, []);
 
@@ -171,7 +171,7 @@ try {
   assert.equal(legacyValidated.manifest.version, 2);
   assert.equal(legacyValidated.checkedTables, v2ArchiveTables.length);
   const upgrade = await runDesktopMigrations({ databasePath: upgradePath, migrationsDirectory, snapshotsDirectory: upgradeSnapshots });
-  assert.deepEqual(upgrade.applied, ["20260720192637_release_hardening", "20260720192710_program_graduation_grade", "20260721120000_people_groups_access", "20260721180000_financial_ledger", "20260721204612_email_communications", "20260721212904_music_library", "20260722020643_forms", "20260724215148_events_attendance", "20260724233000_portal_password_recovery", "20260726143500_authentication_throttling", "20260802130000_cuttime_migration", "20261220170000_musikschule_stammdaten", "20261220180000_musikschule_unterricht", "20261220190000_musikschule_abrechnung", "20261221090000_musikschule_bewertung"]);
+  assert.deepEqual(upgrade.applied, ["20260720192637_release_hardening", "20260720192710_program_graduation_grade", "20260721120000_people_groups_access", "20260721180000_financial_ledger", "20260721204612_email_communications", "20260721212904_music_library", "20260722020643_forms", "20260724215148_events_attendance", "20260724233000_portal_password_recovery", "20260726143500_authentication_throttling", "20260802130000_cuttime_migration", "20261220170000_musikschule_stammdaten", "20261220180000_musikschule_unterricht", "20261220190000_musikschule_abrechnung", "20261221080000_musikschule_steuer", "20261221090000_musikschule_bewertung"]);
   assert.ok(upgrade.snapshotPath);
   const upgraded = new Database(upgradePath, { readonly: true });
   assert.equal(upgraded.prepare('SELECT "name" FROM "Program" WHERE "id" = ?').get("upgrade-program").name, "Upgrade Program");

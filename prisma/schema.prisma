@@ -352,6 +352,8 @@ model Program {
   msTextModules         MsTextModule[]
   msReportCards         MsReportCard[]
   msAiSettings          MsAiSettings?
+  msExpenses            MsExpense[]
+  msTrips               MsTrip[]
 }
 
 model StaffUser {
@@ -1531,6 +1533,7 @@ model MsLocation {
   program    Program        @relation(fields: [programId], references: [id], onDelete: Restrict)
   contracts  MsContract[]
   slots      MsLessonSlot[]
+  trips      MsTrip[]
 
   @@index([programId, active, name])
 }
@@ -1849,4 +1852,55 @@ model MsAiSettings {
   ollamaModel String   @default("gemma3:12b")
   updatedAt   DateTime @updatedAt
   program     Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+}
+
+// Musikschule Phase 5: Steuer. Ausgaben mit Beleg (Belegdatei in der Datenbank, damit sie in jeder
+// Sicherung enthalten ist) und Fahrtenbuch. Beträge in Cent, Entfernungen in km.
+model MsExpense {
+  id            String     @id
+  programId     String
+  date          DateTime
+  amountCents   Int
+  category      String
+  description   String
+  vendor        String?
+  paymentMethod String     @default("TRANSFER")
+  notes         String?
+  createdBy     String
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  program       Program    @relation(fields: [programId], references: [id], onDelete: Restrict)
+  receipt       MsReceipt?
+
+  @@index([programId, date])
+}
+
+model MsReceipt {
+  id        String    @id
+  expenseId String    @unique
+  fileName  String
+  mimeType  String
+  byteSize  Int
+  sha256    String
+  data      Bytes
+  createdAt DateTime  @default(now())
+  expense   MsExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+}
+
+model MsTrip {
+  id         String      @id
+  programId  String
+  date       DateTime
+  purpose    String
+  route      String
+  distanceKm Float
+  locationId String?
+  source     String      @default("MANUAL")
+  notes      String?
+  createdBy  String
+  createdAt  DateTime    @default(now())
+  program    Program     @relation(fields: [programId], references: [id], onDelete: Restrict)
+  location   MsLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([programId, date])
 }
