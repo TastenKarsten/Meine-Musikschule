@@ -1,0 +1,257 @@
+// Musikschule Phase 5: Ausgaben mit Belegen, Fahrtenbuch, EÜR-Übersicht und Export für WISO Steuer.
+// Alle Änderungen werden protokolliert. Die App ersetzt keine Steuerberatung.
+import { createHash, randomUUID } from "node:crypto";
+import JSZip from "jszip";
+import type { createPrismaClient } from "@/lib/db";
+import { TAX_NOTES } from "@/musikschule/abrechnung";
+import { EXPENSE_CATEGORIES, KM_RATE_CENTS, MAX_RECEIPT_BYTES, RECEIPT_TYPES, centsToCsv, csvRow, splitByTaxRule, tripCostCents } from "@/musikschule/steuer";
+import { loadSchedule } from "@/musikschule/unterricht-service";
+import { dayKey } from "@/musikschule/unterricht";
+
+type DatabaseClient = ReturnType<typeof createPrismaClient>;
+
+export const PAYMENT_KINDS = { TRANSFER: "Überweisung / Lastschrift", CARD: "Karte", CASH: "Bar", PAYPAL: "PayPal" } as const;
+
+function clean(value: string | null | undefined) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function audit(tx: Pick<DatabaseClient, "auditLog">, programId: string, actor: string, action: string, entityType: string, entityId: string, changeSummary: string) {
+  return tx.auditLog.create({ data: { id: randomUUID(), programId, actor, action, entityType, entityId, changeSummary } });
+}
+
+function validDate(date: Date | null) {
+  if (!date || Number.isNaN(date.getTime())) throw new Error("Gültiges Datum angeben.");
+  return date;
+}
+
+// ---------- Ausgaben ----------
+
+export type ExpenseInput = { date: Date | null; amountCents: number | null; category: string; description: string; vendor?: string | null; paymentMethod?: string; notes?: string | null };
+export type ReceiptInput = { fileName: string; mimeType: string; data: Buffer };
+
+function receiptData(receipt: ReceiptInput) {
+  const mimeType = receipt.mimeType === "image/jpg" ? "image/jpeg" : receipt.mimeType;
+  if (!RECEIPT_TYPES[mimeType]) throw new Error("Beleg als Foto (JPG, PNG, HEIC) oder PDF hochladen.");
+  if (!receipt.data.length) throw new Error("Die Belegdatei ist leer.");
+  if (receipt.data.length > MAX_RECEIPT_BYTES) throw new Error("Der Beleg ist größer als 10 MB.");
+  const fileName = receipt.fileName.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 120) || `beleg${RECEIPT_TYPES[mimeType]}`;
+  return { fileName, mimeType, byteSize: receipt.data.length, sha256: createHash("sha256").update(receipt.data).digest("hex"), data: new Uint8Array(receipt.data) };
+}
+
+export async function saveExpense(db: DatabaseClient, programId: string, input: ExpenseInput, receipt: ReceiptInput | null, actor: string, id?: string) {
+  const date = validDate(input.date);
+  if (input.amountCents === null || !Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new Error("Betrag größer als 0 € angeben.");
+  if (!Object.prototype.hasOwnProperty.call(EXPENSE_CATEGORIES, input.category)) throw new Error("Gültige Kategorie wählen.");
+  const description = input.description.trim();
+  if (!description) throw new Error("Beschreibung angeben, z. B. „Notenheft Klavierschule Band 2“.");
+  const paymentMethod = input.paymentMethod && Object.prototype.hasOwnProperty.call(PAYMENT_KINDS, input.paymentMethod) ? input.paymentMethod : "TRANSFER";
+  const file = receipt ? receiptData(receipt) : null;
+  const data = { date, amountCents: input.amountCents, category: input.category, description, vendor: clean(input.vendor), paymentMethod, notes: clean(input.notes) };
+  return db.$transaction(async (tx) => {
+    let expenseId = id;
+    if (id) {
+      const existing = await tx.msExpense.findUnique({ where: { id } });
+      if (!existing || existing.programId !== programId) throw new Error("Ausgabe nicht gefunden.");
+      await tx.msExpense.update({ where: { id }, data });
+      await audit(tx, programId, actor, "UPDATE", "MsExpense", id, "Ausgabe geändert");
+    } else {
+      expenseId = randomUUID();
+      await tx.msExpense.create({ data: { id: expenseId, programId, createdBy: actor, ...data } });
+      await audit(tx, programId, actor, "CREATE", "MsExpense", expenseId, "Ausgabe erfasst");
+    }
+    if (file) {
+      await tx.msReceipt.upsert({ where: { expenseId: expenseId! }, create: { id: randomUUID(), expenseId: expenseId!, ...file }, update: file });
+      await audit(tx, programId, actor, "ATTACH", "MsReceipt", expenseId!, `Beleg gespeichert (${file.fileName})`);
+    }
+    return tx.msExpense.findUniqueOrThrow({ where: { id: expenseId! }, include: { receipt: { select: { id: true, fileName: true } } } });
+  });
+}
+
+export async function deleteExpense(db: DatabaseClient, programId: string, id: string, actor: string) {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.msExpense.findUnique({ where: { id } });
+    if (!existing || existing.programId !== programId) throw new Error("Ausgabe nicht gefunden.");
+    await tx.msExpense.delete({ where: { id } });
+    await audit(tx, programId, actor, "DELETE", "MsExpense", id, "Ausgabe gelöscht");
+  });
+}
+
+// ---------- Fahrtenbuch ----------
+
+export type TripInput = { date: Date | null; purpose: string; route: string; distanceKm: number | null; locationId?: string | null; notes?: string | null };
+
+export async function saveTrip(db: DatabaseClient, programId: string, input: TripInput, actor: string, id?: string) {
+  const date = validDate(input.date);
+  const purpose = input.purpose.trim();
+  if (!purpose) throw new Error("Zweck der Fahrt angeben, z. B. „Unterricht bei Familie …“.");
+  const route = input.route.trim();
+  if (!route) throw new Error("Strecke angeben, z. B. „Wohnung – Erfurt-Nord – Wohnung“.");
+  if (input.distanceKm === null || !Number.isFinite(input.distanceKm) || input.distanceKm <= 0 || input.distanceKm > 2000) throw new Error("Gefahrene Kilometer angeben.");
+  const locationId = clean(input.locationId);
+  if (locationId) {
+    const location = await db.msLocation.findUnique({ where: { id: locationId } });
+    if (!location || location.programId !== programId) throw new Error("Unterrichtsort aus dieser Musikschule wählen.");
+  }
+  const data = { date, purpose, route, distanceKm: Math.round(input.distanceKm * 10) / 10, locationId, notes: clean(input.notes) };
+  return db.$transaction(async (tx) => {
+    if (id) {
+      const existing = await tx.msTrip.findUnique({ where: { id } });
+      if (!existing || existing.programId !== programId) throw new Error("Fahrt nicht gefunden.");
+      const updated = await tx.msTrip.update({ where: { id }, data });
+      await audit(tx, programId, actor, "UPDATE", "MsTrip", id, "Fahrt geändert");
+      return updated;
+    }
+    const created = await tx.msTrip.create({ data: { id: randomUUID(), programId, createdBy: actor, ...data } });
+    await audit(tx, programId, actor, "CREATE", "MsTrip", created.id, "Fahrt eingetragen");
+    return created;
+  });
+}
+
+export async function deleteTrip(db: DatabaseClient, programId: string, id: string, actor: string) {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.msTrip.findUnique({ where: { id } });
+    if (!existing || existing.programId !== programId) throw new Error("Fahrt nicht gefunden.");
+    await tx.msTrip.delete({ where: { id } });
+    await audit(tx, programId, actor, "DELETE", "MsTrip", id, "Fahrt gelöscht");
+  });
+}
+
+export type TripSuggestion = { date: string; locationId: string; locationName: string; distanceKm: number; purpose: string; route: string };
+
+/**
+ * Vorschläge aus dem Stundenplan: je Tag und Unterrichtsort mit Entfernung eine Hin- und Rückfahrt (2 × Entfernung).
+ * Bereits eingetragene Fahrten (gleicher Tag und Ort) werden ausgelassen. Ausgefallene Stunden zählen nicht.
+ */
+export async function suggestTrips(db: DatabaseClient, programId: string, from: string, to: string): Promise<TripSuggestion[]> {
+  const [lessons, locations, existing] = await Promise.all([
+    loadSchedule(db, programId, from, to),
+    db.msLocation.findMany({ where: { programId } }),
+    db.msTrip.findMany({ where: { programId, date: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T23:59:59Z`) } }, select: { date: true, locationId: true } }),
+  ]);
+  const byName = new Map(locations.filter((location) => location.distanceKm > 0).map((location) => [location.name, location]));
+  const taken = new Set(existing.map((trip) => `${dayKey(trip.date)}|${trip.locationId}`));
+  const result = new Map<string, TripSuggestion & { students: Set<string> }>();
+  for (const lesson of lessons) {
+    if (lesson.status !== "PLANNED" && lesson.status !== "MOVED_HERE") continue;
+    const location = lesson.locationName ? byName.get(lesson.locationName) : undefined;
+    if (!location) continue;
+    const key = `${lesson.date}|${location.id}`;
+    if (taken.has(key)) continue;
+    const entry = result.get(key) ?? { date: lesson.date, locationId: location.id, locationName: location.name, distanceKm: Math.round(location.distanceKm * 20) / 10, purpose: "", route: `Wohnung – ${[location.name, location.city].filter(Boolean).join(", ")} – Wohnung`, students: new Set<string>() };
+    entry.students.add(lesson.studentName);
+    result.set(key, entry);
+  }
+  return [...result.values()].map(({ students, ...suggestion }) => ({ ...suggestion, purpose: `Unterricht: ${[...students].join(", ")}` })).sort((a, b) => a.date.localeCompare(b.date) || a.locationName.localeCompare(b.locationName));
+}
+
+export async function addSuggestedTrips(db: DatabaseClient, programId: string, from: string, to: string, actor: string) {
+  const suggestions = await suggestTrips(db, programId, from, to);
+  if (!suggestions.length) return 0;
+  await db.$transaction(async (tx) => {
+    await tx.msTrip.createMany({ data: suggestions.map((suggestion) => ({ id: randomUUID(), programId, date: new Date(`${suggestion.date}T12:00:00`), purpose: suggestion.purpose, route: suggestion.route, distanceKm: suggestion.distanceKm, locationId: suggestion.locationId, source: "SCHEDULE", createdBy: actor })) });
+    await audit(tx, programId, actor, "CREATE", "MsTrip", programId, `${suggestions.length} Fahrten aus dem Stundenplan übernommen (${from} bis ${to})`);
+  });
+  return suggestions.length;
+}
+
+// ---------- EÜR ----------
+
+function yearRange(year: number) {
+  // Datumswerte werden mittags gespeichert; die Grenzen in UTC sind daher eindeutig.
+  return { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) };
+}
+
+/** Einnahmen nach Zahlungseingang (Zuflussprinzip), Ausgaben nach Zahlungsdatum, Fahrten mit 0,30 € je km. */
+export async function yearReport(db: DatabaseClient, programId: string, year: number) {
+  const range = yearRange(year);
+  const [payments, expenses, trips] = await Promise.all([
+    db.msPayment.findMany({ where: { date: range, invoice: { programId } }, include: { invoice: { include: { lines: { select: { totalCents: true, taxRule: true } } } } }, orderBy: { date: "asc" } }),
+    db.msExpense.findMany({ where: { programId, date: range }, include: { receipt: { select: { id: true, fileName: true, mimeType: true } } }, orderBy: { date: "asc" } }),
+    db.msTrip.findMany({ where: { programId, date: range }, orderBy: { date: "asc" } }),
+  ]);
+  const incomeByRule = new Map<string, number>();
+  const incomeRows = payments.map((payment) => {
+    const split = splitByTaxRule(payment.amountCents, payment.invoice.lines);
+    for (const [rule, cents] of split) incomeByRule.set(rule, (incomeByRule.get(rule) ?? 0) + cents);
+    return { date: payment.date, number: payment.invoice.number, recipient: payment.invoice.recipientName, amountCents: payment.amountCents, method: payment.method, split };
+  });
+  const incomeCents = incomeRows.reduce((sum, row) => sum + row.amountCents, 0);
+  const byCategory = new Map<string, number>();
+  for (const expense of expenses) byCategory.set(expense.category, (byCategory.get(expense.category) ?? 0) + expense.amountCents);
+  const depreciableCents = byCategory.get("INSTRUMENT_AFA") ?? 0;
+  const deductibleExpenseCents = expenses.reduce((sum, expense) => sum + expense.amountCents, 0) - depreciableCents;
+  const tripKm = Math.round(trips.reduce((sum, trip) => sum + trip.distanceKm, 0) * 10) / 10;
+  const tripCents = trips.reduce((sum, trip) => sum + tripCostCents(trip.distanceKm), 0);
+  return {
+    year, incomeRows, incomeCents, incomeByRule, expenses, byCategory, depreciableCents, deductibleExpenseCents, trips, tripKm, tripCents,
+    // Ohne Abschreibung: Anschaffungen über 800 € netto werden in WISO über das Anlageverzeichnis verteilt.
+    resultCents: incomeCents - deductibleExpenseCents - tripCents,
+    missingReceipts: expenses.filter((expense) => !expense.receipt).length,
+    // Für die Kleinunternehmergrenze zählen Umsätze nach § 4 Nr. 21 UStG nicht mit (§ 19 Abs. 2 UStG).
+    smallBusinessTurnoverCents: incomeByRule.get("SMALL_BUSINESS_19") ?? 0,
+  };
+}
+
+const RULE_LABEL: Record<string, string> = { EXEMPT_4_21: "steuerfrei § 4 Nr. 21 UStG", SMALL_BUSINESS_19: "Kleinunternehmer § 19 UStG" };
+
+/** ZIP mit CSV-Dateien (Semikolon, UTF-8 mit BOM, deutsches Zahlenformat), Belegen und einer Übersicht zum Übertragen in WISO Steuer. */
+export async function buildTaxExport(db: DatabaseClient, programId: string, year: number) {
+  const report = await yearReport(db, programId, year);
+  const zip = new JSZip();
+  const bom = "\uFEFF";
+  const date = (value: Date) => dayKey(value).split("-").reverse().join(".");
+
+  zip.file(`einnahmen-${year}.csv`, bom + [
+    csvRow(["Datum", "Rechnung", "Zahler", "Betrag (EUR)", "davon § 4 Nr. 21 (EUR)", "davon § 19 (EUR)", "Zahlungsart"]),
+    ...report.incomeRows.map((row) => csvRow([date(row.date), row.number, row.recipient, centsToCsv(row.amountCents), centsToCsv(row.split.get("EXEMPT_4_21") ?? 0), centsToCsv(row.split.get("SMALL_BUSINESS_19") ?? 0), row.method])),
+  ].join("\r\n"));
+
+  const receiptNames = new Map<string, string>();
+  const receipts = await db.msReceipt.findMany({ where: { expense: { programId, date: yearRange(year) } } });
+  report.expenses.forEach((expense, index) => {
+    if (!expense.receipt) return;
+    const receipt = receipts.find((entry) => entry.expenseId === expense.id);
+    if (!receipt) return;
+    const name = `belege/${String(index + 1).padStart(3, "0")}_${dayKey(expense.date)}${RECEIPT_TYPES[receipt.mimeType] ?? ""}`;
+    receiptNames.set(expense.id, name);
+    zip.file(name, Buffer.from(receipt.data));
+  });
+  zip.file(`ausgaben-${year}.csv`, bom + [
+    csvRow(["Nr.", "Datum", "Kategorie", "Beschreibung", "Lieferant", "Betrag (EUR)", "Zahlungsart", "Beleg"]),
+    ...report.expenses.map((expense, index) => csvRow([index + 1, date(expense.date), EXPENSE_CATEGORIES[expense.category as keyof typeof EXPENSE_CATEGORIES] ?? expense.category, expense.description, expense.vendor, centsToCsv(expense.amountCents), PAYMENT_KINDS[expense.paymentMethod as keyof typeof PAYMENT_KINDS] ?? expense.paymentMethod, receiptNames.get(expense.id) ?? "fehlt"])),
+  ].join("\r\n"));
+
+  zip.file(`fahrtenbuch-${year}.csv`, bom + [
+    csvRow(["Datum", "Zweck", "Strecke", "Kilometer", `Betrag (EUR, ${centsToCsv(KM_RATE_CENTS)} je km)`]),
+    ...report.trips.map((trip) => csvRow([date(trip.date), trip.purpose, trip.route, String(trip.distanceKm).replace(".", ","), centsToCsv(tripCostCents(trip.distanceKm))])),
+  ].join("\r\n"));
+
+  zip.file(`euer-uebersicht-${year}.csv`, bom + [
+    csvRow(["Bereich", "Posten", "Betrag (EUR)"]),
+    csvRow(["Einnahmen", "Betriebseinnahmen gesamt (Kleinunternehmer, ohne Umsatzsteuer)", centsToCsv(report.incomeCents)]),
+    ...[...report.incomeByRule].map(([rule, cents]) => csvRow(["Einnahmen", `davon ${RULE_LABEL[rule] ?? rule}`, centsToCsv(cents)])),
+    ...[...report.byCategory].filter(([category]) => category !== "INSTRUMENT_AFA").map(([category, cents]) => csvRow(["Ausgaben", EXPENSE_CATEGORIES[category as keyof typeof EXPENSE_CATEGORIES] ?? category, centsToCsv(cents)])),
+    csvRow(["Ausgaben", `Fahrtkosten mit privatem Pkw (${String(report.tripKm).replace(".", ",")} km × ${centsToCsv(KM_RATE_CENTS)} €)`, centsToCsv(report.tripCents)]),
+    csvRow(["Ergebnis", "Überschuss ohne Abschreibungen", centsToCsv(report.resultCents)]),
+    ...(report.depreciableCents ? [csvRow(["Anlagevermögen", "Anschaffungen über 800 € netto (nicht im Überschuss, in WISO im Anlageverzeichnis abschreiben)", centsToCsv(report.depreciableCents)])] : []),
+  ].join("\r\n"));
+
+  zip.file("LIESMICH.txt", [
+    `Steuerunterlagen ${year} – erstellt am ${date(new Date())}`,
+    "",
+    "Übertragung in WISO Steuer (Anlage EÜR):",
+    "- Betriebseinnahmen: Summe aus euer-uebersicht als Einnahmen eines umsatzsteuerlichen Kleinunternehmers eintragen.",
+    "- Ausgaben: je Kategorie den passenden Posten in WISO wählen; Einzelaufstellung in ausgaben.csv, Belege im Ordner belege.",
+    "- Fahrten mit dem privaten Pkw: als Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Kilometer aus fahrtenbuch.csv).",
+    "- Instrumente/Geräte über 800 € netto: nicht sofort abziehbar, in WISO im Anlageverzeichnis mit Abschreibung erfassen.",
+    "",
+    `Hinweise zur Umsatzsteuer: ${TAX_NOTES.EXEMPT_4_21} ${TAX_NOTES.SMALL_BUSINESS_19}`,
+    "Für die Kleinunternehmergrenze zählen Umsätze nach § 4 Nr. 21 UStG nicht mit.",
+    "",
+    "Diese Aufstellung ersetzt keine Steuerberatung. Bitte Zuordnung und Beträge vor der Abgabe prüfen.",
+  ].join("\r\n"));
+
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}

@@ -87,6 +87,9 @@ const BACKUP_TABLES = [
   ["ms_payments", "MsPayment"],
   ["ms_reminders", "MsReminder"],
   ["ms_direct_debit_batches", "MsDirectDebitBatch"],
+  ["ms_expenses", "MsExpense"],
+  ["ms_trips", "MsTrip"],
+  // Belegdateien (MsReceipt) stecken in der Datenbankdatei der Sicherung, nicht in den CSV-Tabellen.
 ] as const;
 
 async function buildArchive() {
