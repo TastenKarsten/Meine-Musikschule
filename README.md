@@ -54,6 +54,15 @@ bash ~/Downloads/Meine-Musikschule-main/start-musikschule-wlan.command
 
 Festgeschriebene Rechnungen lassen sich nicht mehr ändern, nur stornieren (GoBD). Die Druckansicht speichert in Safari über „Drucken“ → „Als PDF sichern“.
 
+## Steuer und WISO Steuer
+
+1. **Steuer → Ausgaben**: Jede Ausgabe mit Betrag, Kategorie und Beleg erfassen. Auf dem iPhone den Beleg direkt fotografieren.
+2. **Steuer → Fahrtenbuch**: Fahrten aus dem Stundenplan übernehmen (2 × Entfernung des Unterrichtsorts) oder selbst eintragen. Es gilt 0,30 € je km.
+3. **Steuer → Übersicht**: Hier steht die Einnahmen-Überschuss-Rechnung des Jahres. Einnahmen zählen nach Zahlungseingang. Dazu zeigt die Übersicht, wie viel von der Kleinunternehmergrenze erreicht ist.
+4. **Export für WISO**: Die ZIP-Datei enthält Übersicht, Einnahmen, Ausgaben, Fahrtenbuch (CSV für Excel/Numbers) und alle Belege. Die Summen werden in WISO Steuer in die Anlage EÜR übertragen.
+
+Die App ersetzt keine Steuerberatung.
+
 ## Wo liegen die Daten?
 
 - Datenbank: `~/MobileMusikschule/data/musikschule.db`
@@ -86,7 +95,7 @@ npm test         # Unit-Tests mit erfundenen Demodaten
 | 2 | Stammdaten: Adressen, Rechnungsempfänger, Unterrichtsorte ✅ |
 | 3 | Unterricht: Tarife, Verträge, Stundenplan, Ferien, Ausfälle ✅ |
 | 4 | Abrechnung: Rechnungen (GoBD), SEPA-Sammellastschrift für StarMoney, Mahnungen ✅ |
-| 5 | Steuer: Ausgaben, Fahrtenbuch, EÜR-Export für WISO |
+| 5 | Steuer: Ausgaben, Fahrtenbuch, EÜR-Export für WISO ✅ |
 | 6 | E-Rechnung (ZUGFeRD/XRechnung) |
 | 7 | Automatische Sicherung, Datenschutz-Werkzeuge |
 | 8 | Zugriff von iPad/iPhone und Web |

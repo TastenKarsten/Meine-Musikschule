@@ -1240,3 +1240,54 @@ textarea { resize: vertical; }
 .ms-wait-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; margin: 10px 0 0 38px; }
 .ms-wait-actions details { flex-basis: 100%; }
 @media (max-width: 640px) { .ms-wait-body, .ms-wait-actions { margin-left: 0; } }
+
+/* Musikschule: Steuer */
+.ms-tax-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.ms-tax-bar .pill { text-decoration: none; font-size: 11px; min-height: 28px; padding: 4px 11px; }
+.ms-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ms-kpi { display: grid; gap: 3px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.ms-kpi small { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.ms-kpi strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.ms-kpi span { color: var(--muted); font-size: 12px; }
+.ms-kpi-result { background: var(--brand-soft); border-color: var(--brand-line); }
+.ms-kpi-result strong { color: var(--brand-dark); }
+.ms-tax-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ms-euer { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 14px; }
+.ms-euer td, .ms-euer th { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+.ms-euer .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-euer-head th { padding-top: 14px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.ms-euer-sum td { font-weight: 700; border-bottom: 1.5px solid var(--line-strong); }
+.ms-euer-total td { font-size: 16px; font-weight: 800; border-bottom: 0; padding-top: 12px; }
+.ms-small-note { font-size: 13px; }
+.ms-meter { height: 10px; margin-top: 12px; overflow: hidden; background: var(--surface-muted); border-radius: 5px; }
+.ms-meter span { display: block; height: 100%; background: var(--success); border-radius: 5px; }
+.ms-meter span.warn { background: var(--amber); }
+.ms-meter-label { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.ms-wiso { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ms-wiso h3 { margin: 0 0 6px; font-size: 14px; }
+.ms-wiso ol { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+.ms-expenses { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ms-expense { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.ms-expense-date { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ms-expense-main { display: grid; gap: 2px; min-width: 0; }
+.ms-expense-main small { color: var(--muted); font-size: 12px; }
+.ms-expense-amount { display: grid; justify-items: end; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ms-expense-amount small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.ms-inline-range { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+.ms-inline-range input { height: 34px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; }
+@media (max-width: 900px) {
+  .ms-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ms-tax-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .ms-expense { grid-template-columns: minmax(0, 1fr) auto; }
+  .ms-expense-date { grid-column: 1 / -1; }
+  .ms-expense .ms-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .ms-kpi strong { font-size: 18px; }
+}
+.ms-kpi-result.negative strong { color: var(--red); }
+.ms-amber { color: var(--amber); }
+.ms-expenses { margin-top: 12px; }
+@media (max-width: 560px) {
+  .ms-expense .ms-actions { order: 10; grid-row: auto; }
+}
