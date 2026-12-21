@@ -25,6 +25,7 @@ import {
   FlaskConical,
   Database,
   GraduationCap,
+  ListOrdered,
   ReceiptEuro,
   NotebookPen,
   Calculator,
@@ -39,6 +40,7 @@ const navigation = [
   { href: "/today", label: "Heute", icon: Gauge },
   { href: "/unterricht", label: "Unterricht", icon: GraduationCap, permissions: ["VIEW_PEOPLE"] as Permission[] }, // Musikschule
   { href: "/abrechnung", label: "Abrechnung", icon: ReceiptEuro, permissions: ["VIEW_FINANCIALS"] as Permission[] }, // Musikschule
+  { href: "/warteliste", label: "Warteliste", icon: ListOrdered, permissions: ["VIEW_PEOPLE"] as Permission[] }, // Musikschule
   { href: "/bewertung", label: "Bewertung", icon: NotebookPen, permissions: ["VIEW_NOTES"] as Permission[] }, // Musikschule
   { href: "/steuer", label: "Steuer", icon: Calculator, permissions: ["VIEW_FINANCIALS"] as Permission[] }, // Musikschule
   { href: "/roster", label: "Personen", icon: Users, permissions: ["VIEW_PEOPLE"] as Permission[] },

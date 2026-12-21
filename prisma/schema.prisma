@@ -348,6 +348,7 @@ model Program {
   msNumberSequences     MsNumberSequence[]
   msInvoices            MsInvoice[]
   msDirectDebitBatches  MsDirectDebitBatch[]
+  msWaitlist            MsWaitlistEntry[]
   msAssessments         MsAssessment[]
   msTextModules         MsTextModule[]
   msReportCards         MsReportCard[]
@@ -1540,14 +1541,15 @@ model MsLocation {
 
 /// Unterrichtsfach bzw. Instrument.
 model MsSubject {
-  id          String         @id
+  id          String            @id
   programId   String
   name        String
-  active      Boolean        @default(true)
-  createdAt   DateTime       @default(now())
-  program     Program        @relation(fields: [programId], references: [id], onDelete: Restrict)
+  active      Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  program     Program           @relation(fields: [programId], references: [id], onDelete: Restrict)
   tariffs     MsTariff[]
   contracts   MsContract[]
+  waitlist    MsWaitlistEntry[]
   assessments MsAssessment[]
 
   @@unique([programId, name])
@@ -1789,6 +1791,28 @@ model MsDirectDebitBatch {
   createdAt      DateTime    @default(now())
   program        Program     @relation(fields: [programId], references: [id], onDelete: Restrict)
   invoices       MsInvoice[]
+}
+
+// Musikschule: Warteliste für Interessenten mit Rückrufterminen und Notizen.
+model MsWaitlistEntry {
+  id             String     @id
+  programId      String
+  name           String
+  contactName    String?
+  phone          String?
+  email          String?
+  subjectId      String?
+  preferredTimes String?
+  callbackAt     DateTime?
+  status         String     @default("WAITING")
+  notes          String?
+  createdBy      String
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  program        Program    @relation(fields: [programId], references: [id], onDelete: Restrict)
+  subject        MsSubject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([programId, status, callbackAt])
 }
 
 // Musikschule: Schülerbewertung (Lernstand je Kriterium, 1–5), Textbausteine und Zeugnisse.
