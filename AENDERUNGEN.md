@@ -123,3 +123,7 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/lib/auth.ts`: Benutzernamen dürfen Leerzeichen, Groß- und Kleinbuchstaben und Umlaute enthalten (2–60 Zeichen). Mehrfache Leerzeichen werden zusammengefasst, auch bei der Anmeldung.
 - `src/app/login/page.tsx`, `src/app/(director)/settings/page.tsx`: Hinweis am Feld statt starrer Regel
 - `tests/musikschule-benutzername.test.ts` (neu)
+
+## Start: ältere Version wird beendet
+
+- `scripts/musikschule-start.sh`: Läuft noch eine ältere Musikschule auf Port 3000, beendet das Startskript sie vor dem Start. So zeigt der Browser nach einem Update nicht weiter die alte Version. Ist der Port durch ein anderes Programm belegt, erscheint ein klarer Hinweis.
