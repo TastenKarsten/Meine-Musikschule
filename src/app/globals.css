@@ -1241,6 +1241,106 @@ textarea { resize: vertical; }
 .ms-wait-actions details { flex-basis: 100%; }
 @media (max-width: 640px) { .ms-wait-body, .ms-wait-actions { margin-left: 0; } }
 
+/* Musikschule: Bewertung und Zeugnisse */
+.ms-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.ms-back:hover { color: var(--brand); }
+.ms-nomargin { margin: 0; }
+.ms-search input { height: 34px; min-width: 200px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); }
+.ms-assess-list { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ms-assess-row { display: grid; grid-template-columns: 40px 1fr auto 18px; align-items: center; gap: 12px; padding: 10px 12px; color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; transition: border-color .15s, background .15s; }
+.ms-assess-row:hover { border-color: var(--brand-line); background: var(--brand-soft); }
+.ms-avatar { display: grid; place-items: center; width: 40px; height: 40px; color: var(--brand-dark); background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: 50%; font-size: 13px; font-weight: 800; }
+.ms-assess-name { display: grid; gap: 2px; min-width: 0; }
+.ms-assess-name small { color: var(--muted); font-size: 12px; }
+.ms-assess-level { display: grid; justify-items: end; gap: 3px; }
+.ms-assess-level small { color: var(--muted); font-size: 11px; }
+.ms-chevron { color: var(--line-strong); }
+.ms-dots { display: inline-flex; gap: 4px; }
+.ms-dots span { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-muted); border: 1px solid var(--line-strong); }
+.ms-dots span.on { background: var(--brand); border-color: var(--brand); }
+.ms-assess-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
+.ms-criteria { display: grid; gap: 0; margin: 10px 0 0; padding: 0; list-style: none; }
+.ms-criteria li { display: grid; grid-template-columns: minmax(120px, 1.3fr) auto minmax(90px, 1fr) 44px; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.ms-criteria li:last-child { border-bottom: 0; }
+.ms-criterion-label { font-weight: 600; font-size: 14px; }
+.ms-criterion-level { color: var(--muted); font-size: 12px; }
+.ms-delta { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; font-weight: 700; }
+.ms-delta.up { color: var(--success); }
+.ms-delta.down { color: var(--red); }
+.ms-facts { display: grid; gap: 10px; margin: 14px 0 0; }
+.ms-facts dt { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.ms-facts dd { margin: 2px 0 0; white-space: pre-line; }
+.ms-legend { margin-bottom: 6px; color: var(--muted); font-size: 12px; }
+.ms-scale-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.ms-scale-row > span { font-size: 14px; font-weight: 600; }
+.ms-scale { display: inline-flex; gap: 4px; }
+.ms-scale label { position: relative; cursor: pointer; }
+.ms-scale input { position: absolute; opacity: 0; pointer-events: none; }
+.ms-scale label span { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); font-weight: 700; font-variant-numeric: tabular-nums; transition: background .12s, border-color .12s; }
+.ms-scale label:hover span { border-color: var(--brand); }
+.ms-scale input:checked + span { color: #fff; background: var(--brand); border-color: var(--brand); }
+.ms-scale input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+.ms-scale label:last-child input:checked + span { color: var(--muted); background: var(--surface-muted); border-color: var(--line-strong); }
+.ms-progress-scroll { overflow-x: auto; margin-top: 10px; }
+.ms-progress { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ms-progress th, .ms-progress td { padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ms-progress tbody th { text-align: left; font-weight: 600; }
+.ms-progress thead th { color: var(--muted); font-size: 12px; font-weight: 700; }
+.ms-heat { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--surface-muted); color: var(--muted); font-weight: 700; }
+.ms-heat-1 { background: #eff6ff; color: #1e3a8a; }
+.ms-heat-2 { background: #dbeafe; color: #1e3a8a; }
+.ms-heat-3 { background: #93c5fd; color: #1e3a8a; }
+.ms-heat-4 { background: #3b82f6; color: #fff; }
+.ms-heat-5 { background: #1d4ed8; color: #fff; }
+.ms-cards { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ms-card-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; }
+a.ms-card-row:hover, .ms-card-row.current { border-color: var(--brand-line); background: var(--brand-soft); }
+.ms-card-row > span:not(.pill):not(.ms-actions) { color: var(--muted); font-size: 13px; }
+.ms-card-row .ms-actions { margin-left: auto; }
+.ms-card-row .pill { gap: 3px; }
+.ms-report-editor { margin-top: 16px; border-color: var(--brand-line); box-shadow: var(--shadow); }
+.ms-report-textarea { font-weight: 400; font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.6; }
+.ms-report-text p { font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.6; }
+.ms-report-actions { flex-wrap: wrap; gap: 8px; }
+.ms-finalize { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-chips .pill { text-decoration: none; font-size: 10px; min-height: 26px; padding: 4px 9px; }
+.ms-module-group { margin-top: 18px; }
+.ms-module-group h3 { margin: 0 0 6px; font-size: 14px; }
+.ms-modules { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ms-module { display: grid; grid-template-columns: 28px 1fr auto; align-items: start; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.ms-module p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; }
+.ms-module-off { opacity: .55; }
+.ms-module-level { display: grid; place-items: center; width: 26px; height: 26px; color: #fff; background: var(--brand); border-radius: 50%; font-size: 12px; font-weight: 800; }
+.ms-module-any { color: var(--muted); background: var(--surface-muted); }
+.ms-ai-info { max-width: 720px; }
+.ms-ai-info p, .ms-ai-info li { line-height: 1.55; }
+.ms-ai-info code { padding: 1px 5px; background: var(--surface-muted); border-radius: 4px; font-size: 13px; }
+.ms-certificate { display: flex; flex-direction: column; font-size: 11.5pt; }
+.ms-cert-head { padding-bottom: 6mm; text-align: center; border-bottom: 1.5px solid #1d4ed8; }
+.ms-cert-school { font-size: 17pt; font-weight: 800; letter-spacing: .02em; color: #1e3a8a; }
+.ms-cert-address { margin-top: 2mm; color: #555; font-size: 8.5pt; }
+.ms-certificate h1 { margin: 22mm 0 0; text-align: center; font-size: 24pt; letter-spacing: .06em; text-transform: uppercase; }
+.ms-cert-sub { margin: 2mm 0 0; text-align: center; color: #444; }
+.ms-cert-name { margin: 14mm 0 10mm; text-align: center; font-size: 17pt; font-weight: 700; }
+.ms-cert-text { flex: 1; font-family: Georgia, "Times New Roman", serif; font-size: 12pt; line-height: 1.65; text-align: justify; hyphens: auto; }
+.ms-cert-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 20mm; margin-top: 18mm; }
+.ms-cert-sign div { display: grid; gap: 1mm; }
+.ms-cert-sign span { min-height: 7mm; border-bottom: 1px solid #333; }
+.ms-cert-sign small { color: #555; font-size: 8.5pt; }
+@media (max-width: 900px) {
+  .ms-assess-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .ms-assess-row { grid-template-columns: 36px 1fr 18px; }
+  .ms-assess-level { display: none; }
+  .ms-criteria li { grid-template-columns: 1fr auto 36px; }
+  .ms-criterion-level { display: none; }
+  .ms-scale label span { width: 38px; height: 38px; }
+  .ms-search input { min-width: 0; width: 140px; }
+}
+.ms-progress thead th:first-child { text-align: left; }
+.ms-facts dd { font-size: 14px; line-height: 1.5; }
 /* Musikschule: Steuer */
 .ms-tax-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .ms-tax-bar .pill { text-decoration: none; font-size: 11px; min-height: 28px; padding: 4px 11px; }

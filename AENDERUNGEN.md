@@ -96,6 +96,18 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/api/backup/route.ts`, `scripts/test-desktop-runtime.mjs`: neue Tabelle bzw. Migration
 - `tests/musikschule-warteliste.test.ts` (neu)
 
+## Schülerbewertung und Zeugnisse
+
+- `prisma/schema.prisma`: neue Tabellen `MsAssessment` (Lernstand), `MsTextModule` (Textbausteine), `MsReportCard` (Zeugnis), `MsAiSettings` (lokale KI); in `Program`, `Person` und `MsSubject` nur Rückverweise
+- `prisma/migrations/20261221090000_musikschule_bewertung` (neu): legt nur neue Tabellen an
+- `src/musikschule/bewertung.ts` (neu): Kriterien, Stufen, Fortschritt, Zeugnistext aus Bausteinen, Namensersetzung für die KI, Grundausstattung an Bausteinen
+- `src/musikschule/bewertung-service.ts`, `bewertung-actions.ts` (neu): Lernstand, Bausteine, Zeugnis (Entwurf, Abschluss), Überarbeitung mit lokaler KI (Ollama), alles protokolliert
+- `src/app/(director)/bewertung/` (neu): Übersicht, Textbausteine, KI-Einstellung, Seite je Schüler; `src/app/druck/zeugnis/[id]` (neu): Druckansicht A4
+- `src/musikschule/components/rating-dots.tsx`, `person-lernstand.tsx` (neu); `src/app/(director)/roster/[id]/page.tsx`: Abschnitt „Lernstand“ in der Personenakte (eine Zeile)
+- `src/components/app-shell.tsx`: Menüpunkt „Bewertung“
+- `src/app/api/backup/route.ts`, `scripts/test-desktop-runtime.mjs`, `src/app/globals.css`: neue Tabellen, Migration, Gestaltung
+- `tests/musikschule-bewertung.test.ts` (neu)
+
 ## Phase 5 – Steuer
 
 - `prisma/schema.prisma`: neue Tabellen `MsExpense`, `MsReceipt` (Beleg als Datei in der Datenbank, damit er in der Sicherung steckt), `MsTrip`; in `Program` und `MsLocation` nur Rückverweise
