@@ -45,11 +45,22 @@ function initialPeriod(now = new Date()) {
   };
 }
 
-export async function setupFirstInstallation(programName: string, username: string, password: string) {
+/** Musikschule: Benutzernamen frei wählbar (auch Leerzeichen und Umlaute); nur Länge und Steuerzeichen werden geprüft. */
+export function normalizeUsername(value: string) {
+  return value.normalize("NFC").trim().replace(/\s+/g, " ");
+}
+
+function checkUsername(value: string) {
+  const username = normalizeUsername(value);
+  if (username.length < 2 || username.length > 60 || /[\u0000-\u001f\u007f]/.test(username)) throw new Error("Der Benutzername muss 2–60 Zeichen lang sein.");
+  return username;
+}
+
+export async function setupFirstInstallation(programName: string, rawUsername: string, password: string) {
   const db = getDb();
   if (await db.staffUser.count()) throw new Error("Das Konto der Leitung existiert bereits.");
   if (!programName.trim()) throw new Error("Name der Musikschule fehlt.");
-  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) throw new Error("Der Benutzername muss 3–40 Zeichen lang sein: Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche.");
+  const username = checkUsername(rawUsername);
   if (password.length < 12) throw new Error("Das Passwort muss mindestens 12 Zeichen haben.");
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
   return db.$transaction(async (tx) => {
@@ -77,7 +88,8 @@ export async function createSession(userId: string) {
   store.set(COOKIE_NAME, token, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" && process.env.MUSIKSCHULE_WLAN_HTTP !== "1" /* Musikschule: Zugriff von iPhone/iPad im Heim-WLAN über http */, path: "/", expires: new Date(Date.now() + COOKIE_LIFETIME_MS) });
 }
 
-export async function authenticate(username: string, password: string) {
+export async function authenticate(rawUsername: string, password: string) {
+  const username = normalizeUsername(rawUsername);
   const db = getDb();
   if (!(await authenticationAllowed(db, "staff", username))) return null;
   const user = await db.staffUser.findFirst({ where: { username } });
@@ -123,14 +135,14 @@ export async function requirePermission(permission: Permission) {
 }
 
 export async function createStaffAccount(input: { programId: string; personId: string; username: string; password: string; role: StaffRole }, actor: string) {
-  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(input.username)) throw new Error("Der Benutzername muss 3–40 Zeichen lang sein: Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche.");
+  const username = checkUsername(input.username);
   if (input.password.length < 12) throw new Error("Das Passwort muss mindestens 12 Zeichen haben.");
   const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
   return getDb().$transaction(async (tx) => {
     const person = await tx.person.findUniqueOrThrow({ where: { id: input.personId } });
     if (person.programId !== input.programId) throw new Error("Mitarbeiterkonto und Person müssen zur selben Musikschule gehören.");
     await tx.personClassification.upsert({ where: { personId_classification: { personId: person.id, classification: PersonClassificationType.STAFF } }, update: {}, create: { personId: person.id, classification: PersonClassificationType.STAFF } });
-    const user = await tx.staffUser.create({ data: { id: randomUUID(), programId: input.programId, personId: input.personId, username: input.username, role: input.role, passwordHash } });
+    const user = await tx.staffUser.create({ data: { id: randomUUID(), programId: input.programId, personId: input.personId, username, role: input.role, passwordHash } });
     await tx.auditLog.create({ data: { id: randomUUID(), programId: input.programId, actor, action: "CREATE", entityType: "StaffUser", entityId: user.id, changeSummary: "Lokales Mitarbeiterkonto angelegt", changeDiffJson: JSON.stringify({ fields: ["personId", "username", "role"], values: "[redacted]" }) } });
     return user;
   });

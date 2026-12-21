@@ -117,3 +117,9 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/components/app-shell.tsx`: Menüpunkt „Steuer“
 - `src/app/api/backup/route.ts`, `scripts/test-desktop-runtime.mjs`, `src/app/globals.css`: neue Tabellen, Migration, Gestaltung
 - `tests/musikschule-steuer.test.ts` (neu)
+
+## Freie Benutzernamen
+
+- `src/lib/auth.ts`: Benutzernamen dürfen Leerzeichen, Groß- und Kleinbuchstaben und Umlaute enthalten (2–60 Zeichen). Mehrfache Leerzeichen werden zusammengefasst, auch bei der Anmeldung.
+- `src/app/login/page.tsx`, `src/app/(director)/settings/page.tsx`: Hinweis am Feld statt starrer Regel
+- `tests/musikschule-benutzername.test.ts` (neu)
