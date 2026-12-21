@@ -50,6 +50,26 @@ else
   HOST=127.0.0.1
 fi
 
+# Läuft noch eine ältere Musikschule auf dem Port (z. B. vergessenes Fenster), wird sie beendet,
+# damit der Browser nicht die alte Version zeigt. Andere Programme auf dem Port bleiben unberührt.
+belegt() { nc -z 127.0.0.1 "$PORT" >/dev/null 2>&1; }
+if belegt; then
+  ALT="$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true)"
+  [ -n "$ALT" ] || ALT="$(pgrep -f '^next-server' 2>/dev/null || true)"
+  for PID in $ALT; do
+    if ps -o command= -p "$PID" 2>/dev/null | grep -qE "next-server|next start"; then
+      echo "Eine ältere Musikschule läuft noch und wird beendet …"
+      kill "$PID" 2>/dev/null || true
+    fi
+  done
+  for _ in 1 2 3 4 5; do belegt || break; sleep 1; done
+  if belegt; then
+    echo "Port $PORT ist durch ein anderes Programm belegt. Bitte den Mac neu starten und es erneut versuchen."
+    read -r -p "Enter zum Schließen …"
+    exit 1
+  fi
+fi
+
 ( sleep 4; open "http://localhost:$PORT" ) &
 echo "Die Mobile Musikschule läuft – zum Beenden dieses Fenster schließen."
 npx next start -H "$HOST" -p "$PORT"
