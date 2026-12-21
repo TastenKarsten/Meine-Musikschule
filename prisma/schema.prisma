@@ -348,6 +348,10 @@ model Program {
   msNumberSequences     MsNumberSequence[]
   msInvoices            MsInvoice[]
   msDirectDebitBatches  MsDirectDebitBatch[]
+  msAssessments         MsAssessment[]
+  msTextModules         MsTextModule[]
+  msReportCards         MsReportCard[]
+  msAiSettings          MsAiSettings?
 }
 
 model StaffUser {
@@ -547,6 +551,8 @@ model Person {
   msBillingAssignment  MsStudentBilling?
   msBillingParties     MsBillingParty[]
   msContracts          MsContract[]
+  msAssessments        MsAssessment[]
+  msReportCards        MsReportCard[]
 
   @@index([programId, status])
   @@index([programId, lastName, firstName])
@@ -1531,14 +1537,15 @@ model MsLocation {
 
 /// Unterrichtsfach bzw. Instrument.
 model MsSubject {
-  id        String       @id
-  programId String
-  name      String
-  active    Boolean      @default(true)
-  createdAt DateTime     @default(now())
-  program   Program      @relation(fields: [programId], references: [id], onDelete: Restrict)
-  tariffs   MsTariff[]
-  contracts MsContract[]
+  id          String         @id
+  programId   String
+  name        String
+  active      Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  program     Program        @relation(fields: [programId], references: [id], onDelete: Restrict)
+  tariffs     MsTariff[]
+  contracts   MsContract[]
+  assessments MsAssessment[]
 
   @@unique([programId, name])
 }
@@ -1779,4 +1786,69 @@ model MsDirectDebitBatch {
   createdAt      DateTime    @default(now())
   program        Program     @relation(fields: [programId], references: [id], onDelete: Restrict)
   invoices       MsInvoice[]
+}
+
+// Musikschule: Schülerbewertung (Lernstand je Kriterium, 1–5), Textbausteine und Zeugnisse.
+model MsAssessment {
+  id              String     @id
+  programId       String
+  studentPersonId String
+  subjectId       String?
+  date            DateTime
+  ratingsJson     String
+  repertoire      String?
+  strengths       String?
+  goals           String?
+  notes           String?
+  createdBy       String
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  program         Program    @relation(fields: [programId], references: [id], onDelete: Restrict)
+  student         Person     @relation(fields: [studentPersonId], references: [id], onDelete: Cascade)
+  subject         MsSubject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([studentPersonId, date])
+}
+
+model MsTextModule {
+  id        String   @id
+  programId String
+  section   String
+  level     Int?
+  text      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  program   Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([programId, section, level])
+}
+
+model MsReportCard {
+  id              String    @id
+  programId       String
+  studentPersonId String
+  title           String
+  periodLabel     String
+  text            String
+  status          String    @default("DRAFT")
+  aiAssisted      Boolean   @default(false)
+  finalizedAt     DateTime?
+  createdBy       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  program         Program   @relation(fields: [programId], references: [id], onDelete: Restrict)
+  student         Person    @relation(fields: [studentPersonId], references: [id], onDelete: Cascade)
+
+  @@index([studentPersonId, createdAt])
+}
+
+model MsAiSettings {
+  programId      String   @id
+  provider       String   @default("NONE")
+  ollamaUrl      String   @default("http://127.0.0.1:11434")
+  ollamaModel    String   @default("gemma3:12b")
+  anthropicModel String   @default("claude-haiku-5-5")
+  anthropicKey   String?
+  updatedAt      DateTime @updatedAt
+  program        Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
 }
