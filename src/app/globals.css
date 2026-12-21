@@ -1222,3 +1222,21 @@ textarea { resize: vertical; }
   .ms-print-toolbar { display: none; }
   .ms-sheet { box-shadow: none; max-width: none; width: 210mm; }
 }
+/* Musikschule: Warteliste */
+.ms-waitlist { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ms-wait-card { padding: 14px 16px; background: var(--surface, #fff); border: 1px solid var(--line, #e2e8f0); border-radius: 8px; }
+.ms-wait-head { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; }
+.ms-wait-rank { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--blue-soft, #e8f0f8); color: #345c7a; font-size: 12px; font-weight: 800; }
+.ms-wait-rank:empty { visibility: hidden; }
+.ms-wait-title { display: grid; gap: 2px; min-width: 0; }
+.ms-wait-title small { color: var(--muted); }
+.ms-wait-body { margin: 8px 0 0 38px; display: grid; gap: 4px; }
+.ms-wait-body p { margin: 0; }
+.ms-callback { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #345c7a; }
+.ms-callback-due { color: var(--red); font-weight: 700; }
+.ms-due { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 8px 12px; color: var(--red); background: var(--red-soft); border-radius: 6px; font-size: 13px; font-weight: 700; }
+.ms-contact a { color: inherit; }
+.ms-notes { margin: 4px 0 0; padding: 8px 10px; background: #f7f9fb; border-radius: 6px; font: inherit; font-size: 13px; white-space: pre-wrap; }
+.ms-wait-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; margin: 10px 0 0 38px; }
+.ms-wait-actions details { flex-basis: 100%; }
+@media (max-width: 640px) { .ms-wait-body, .ms-wait-actions { margin-left: 0; } }

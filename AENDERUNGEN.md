@@ -86,3 +86,12 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/globals.css`: Druckansicht und Kleinigkeiten
 - `scripts/test-desktop-runtime.mjs`: erwartete Migrationen ergänzt
 - `tests/musikschule-abrechnung.test.ts` (neu)
+
+## Warteliste
+
+- `prisma/schema.prisma`: neue Tabelle `MsWaitlistEntry`; in `Program` und `MsSubject` nur Rückverweise
+- `prisma/migrations/20261221070000_musikschule_warteliste` (neu): legt nur die neue Tabelle an
+- `src/musikschule/warteliste-service.ts`, `warteliste-actions.ts` (neu), `src/app/(director)/warteliste/page.tsx` (neu)
+- `src/components/app-shell.tsx`: Menüpunkt „Warteliste“; `src/app/globals.css`: Karten der Warteliste
+- `src/app/api/backup/route.ts`, `scripts/test-desktop-runtime.mjs`: neue Tabelle bzw. Migration
+- `tests/musikschule-warteliste.test.ts` (neu)

@@ -87,6 +87,7 @@ const BACKUP_TABLES = [
   ["ms_payments", "MsPayment"],
   ["ms_reminders", "MsReminder"],
   ["ms_direct_debit_batches", "MsDirectDebitBatch"],
+  ["ms_waitlist", "MsWaitlistEntry"],
 ] as const;
 
 async function buildArchive() {

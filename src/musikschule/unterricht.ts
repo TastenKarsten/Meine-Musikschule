@@ -233,3 +233,20 @@ export function earliestEndDate(today: string, noticeWeeks: number): string {
   const [year, month] = after.split("-").map(Number);
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
+
+/** Versatz von Europe/Berlin gegenüber UTC in Minuten zum angegebenen Zeitpunkt (60 im Winter, 120 im Sommer). */
+function berlinOffsetMinutes(at: Date) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map((part) => [part.type, part.value]));
+  const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute));
+  return Math.round((asUtc - Math.floor(at.getTime() / 60000) * 60000) / 60000);
+}
+
+/** Liest „JJJJ-MM-TTTHH:MM“ (Feld datetime-local) als Berliner Ortszeit, unabhängig von der Zeitzone des Servers. */
+export function berlinDateTime(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!match) throw new Error("Datum und Uhrzeit angeben.");
+  const guess = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]));
+  let result = new Date(guess - berlinOffsetMinutes(new Date(guess)) * 60000);
+  result = new Date(guess - berlinOffsetMinutes(result) * 60000);
+  return result;
+}
