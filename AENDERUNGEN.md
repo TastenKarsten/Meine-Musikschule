@@ -127,3 +127,12 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 ## Start: ältere Version wird beendet
 
 - `scripts/musikschule-start.sh`: Läuft noch eine ältere Musikschule auf Port 3000, beendet das Startskript sie vor dem Start. So zeigt der Browser nach einem Update nicht weiter die alte Version. Ist der Port durch ein anderes Programm belegt, erscheint ein klarer Hinweis.
+
+## Kalender einbinden
+
+- `src/musikschule/kalender.ts` (neu): iCal lesen mit ical.js (MPL-2.0): Wiederholungen, Ausnahmen, ganztägige Termine, Zeitzone Europe/Berlin
+- `src/musikschule/kalender-service.ts`, `kalender-actions.ts` (neu): iCloud privat über CalDAV mit app-spezifischem Passwort, alternativ ein iCal-Link; nur lesen, Zwischenspeicher für 10 Minuten und für den Betrieb ohne Internet
+- Neue Tabelle `MsCalendarSource` (Migration `20261222120000_musikschule_kalender`, nur hinzufügend). Sie ist bewusst nicht in der Sicherung, weil sie das Passwort enthält.
+- `src/app/(director)/unterricht/page.tsx`: Bereich „Kalender“; der Wochenplan zeigt Kalendertermine nach Uhrzeit zwischen den Stunden und markiert Ferien am Tag
+- `scripts/test-desktop-runtime.mjs`, `src/app/globals.css`, `README.md`
+- `tests/musikschule-kalender.test.ts` (neu, nur erfundene Daten)

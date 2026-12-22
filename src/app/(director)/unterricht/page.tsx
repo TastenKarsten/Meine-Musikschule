@@ -1,7 +1,7 @@
 // Musikschule Phase 3: Unterricht – Wochenplan, Verträge, Tarife, Ferien.
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarDays, CalendarOff, ChevronLeft, ChevronRight, FileSignature, GraduationCap, Plus, Tags } from "lucide-react";
+import { CalendarDays, CalendarOff, CalendarSync, ChevronLeft, ChevronRight, FileSignature, GraduationCap, Plus, RefreshCw, Tags } from "lucide-react";
 import { Field } from "@/components/field";
 import { FlashMessage } from "@/components/flash-message";
 import { PageHeader } from "@/components/page-header";
@@ -10,13 +10,16 @@ import { hasPermission, requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { addSlotAction, createContractAction, createHolidayAction, createTariffAction, deleteHolidayAction, endContractAction, importHolidaysThueringenAction, endSlotAction, recordExceptionAction, removeExceptionAction, updateContractAction, updateTariffAction } from "@/musikschule/unterricht-actions";
-import { BILLING_MODES, EXCEPTION_KINDS, HOLIDAY_KINDS, TARIFF_KINDS, TAX_RULES, WEEKDAYS, addDays, dayKey, earliestEndDate, formatCents, isDayKey, mondayOf, type Lesson } from "@/musikschule/unterricht";
+import { BILLING_MODES, EXCEPTION_KINDS, HOLIDAY_KINDS, TARIFF_KINDS, TAX_RULES, WEEKDAYS, addDays, dateFromKey, dayKey, earliestEndDate, formatCents, isDayKey, mondayOf, type Lesson } from "@/musikschule/unterricht";
 import { loadSchedule } from "@/musikschule/unterricht-service";
 import { FERIEN_JAHRE } from "@/musikschule/ferien-thueringen";
+import { berlinTime, eventDays, type CalendarEvent } from "@/musikschule/kalender";
+import { deleteCalendarSourceAction, refreshCalendarsAction, saveCalendarSourceAction } from "@/musikschule/kalender-actions";
+import { loadCalendarEvents } from "@/musikschule/kalender-service";
 
 export const metadata = { title: "Unterricht" };
 
-type Bereich = "woche" | "vertraege" | "tarife" | "ferien";
+type Bereich = "woche" | "vertraege" | "tarife" | "ferien" | "kalender";
 type Query = { bereich?: string; woche?: string; vertrag?: string; schueler?: string; tarif?: string; termin?: string; success?: string; error?: string };
 
 const label = <T extends Record<string, string>>(map: T, key: string) => (map as Record<string, string>)[key] ?? key;
@@ -35,7 +38,7 @@ export default async function UnterrichtPage({ searchParams }: { searchParams: P
     seeTariffs: hasPermission(user, "VIEW_FINANCIALS"),
     holidays: hasPermission(user, "MANAGE_SETTINGS"),
   };
-  const bereich: Bereich = query.bereich === "vertraege" || query.bereich === "ferien" || (query.bereich === "tarife" && can.seeTariffs) ? query.bereich : "woche";
+  const bereich: Bereich = query.bereich === "vertraege" || query.bereich === "ferien" || query.bereich === "kalender" || (query.bereich === "tarife" && can.seeTariffs) ? query.bereich : "woche";
   const program = await getProgram(getDb());
 
   const tabs: Array<{ key: Bereich; label: string; icon: typeof Tags; visible: boolean }> = [
@@ -43,6 +46,7 @@ export default async function UnterrichtPage({ searchParams }: { searchParams: P
     { key: "vertraege", label: "Verträge", icon: FileSignature, visible: true },
     { key: "tarife", label: "Tarife", icon: Tags, visible: can.seeTariffs },
     { key: "ferien", label: "Ferien und freie Tage", icon: CalendarOff, visible: true },
+    { key: "kalender", label: "Kalender", icon: CalendarSync, visible: true },
   ];
 
   return <main className="content">
@@ -54,6 +58,7 @@ export default async function UnterrichtPage({ searchParams }: { searchParams: P
       {bereich === "vertraege" ? await Vertraege({ programId: program.id, selected: query.vertrag, preselect: query.schueler, canManage: can.people, seePrices: can.seeTariffs }) : null}
       {bereich === "tarife" ? await Tarife({ programId: program.id, editId: query.tarif, canManage: can.tariffs }) : null}
       {bereich === "ferien" ? await Ferien({ programId: program.id, canManage: can.holidays }) : null}
+      {bereich === "kalender" ? await Kalender({ programId: program.id, canManage: can.holidays }) : null}
     </div>
   </main>;
 }
@@ -73,7 +78,16 @@ async function Woche({ programId, week, open, canManage }: { programId: string; 
   const today = dayKey(new Date());
   const monday = mondayOf(week && isDayKey(week) ? week : today);
   const sunday = addDays(monday, 6);
-  const lessons = await loadSchedule(getDb(), programId, monday, sunday);
+  const db = getDb();
+  const [lessons, calendar, holidays] = await Promise.all([
+    loadSchedule(db, programId, monday, sunday),
+    // Kalender von Montag 0 Uhr bis Montag der Folgewoche 0 Uhr (Berliner Zeit, großzügig in UTC).
+    loadCalendarEvents(db, programId, new Date(`${addDays(monday, -1)}T22:00:00Z`), new Date(`${addDays(monday, 7)}T00:00:00Z`)),
+    db.msHoliday.findMany({ where: { programId, startDate: { lte: dateFromKey(sunday) }, endDate: { gte: dateFromKey(monday) } }, orderBy: { startDate: "asc" } }),
+  ]);
+  const eventsByDay = new Map<string, CalendarEvent[]>();
+  for (const event of calendar.events) for (const day of eventDays(event)) eventsByDay.set(day, [...(eventsByDay.get(day) ?? []), event]);
+  const holidayOf = (day: string) => holidays.filter((holiday) => dayKey(holiday.startDate) <= day && day <= dayKey(holiday.endDate)).map((holiday) => holiday.name);
   const held = lessons.filter((lesson) => lesson.status === "PLANNED" || lesson.status === "MOVED_HERE");
   const minutes = held.reduce((sum, lesson) => sum + lesson.durationMinutes, 0);
   const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
@@ -88,13 +102,26 @@ async function Woche({ programId, week, open, canManage }: { programId: string; 
         <Link className="button small secondary" href={`/unterricht?woche=${addDays(monday, 7)}`} aria-label="Nächste Woche"><ChevronRight size={15} /></Link>
       </div>
     </div>
-    <p className="ms-muted">{held.length} {held.length === 1 ? "Stunde" : "Stunden"}, {Math.floor(minutes / 60)} h {minutes % 60} min Unterricht</p>
+    <p className="ms-muted">{held.length} {held.length === 1 ? "Stunde" : "Stunden"}, {Math.floor(minutes / 60)} h {minutes % 60} min Unterricht{calendar.sources ? ` · ${calendar.events.length} ${calendar.events.length === 1 ? "Kalendertermin" : "Kalendertermine"}` : ""}</p>
+    {calendar.problems.length ? <div className="ms-calendar-problem"><span>{calendar.problems.map((problem) => `${problem.name}: ${problem.message}`).join(" ")} Angezeigt werden die zuletzt geladenen Termine.</span>
+      <form action={refreshCalendarsAction}><input type="hidden" name="returnTo" value={self} /><SubmitButton className="button small secondary"><RefreshCw size={14} />Erneut versuchen</SubmitButton></form></div> : null}
     {days.map((day) => {
       const ofDay = lessons.filter((lesson) => lesson.date === day);
-      if (!ofDay.length && day > addDays(monday, 4)) return null;
+      const dayEvents = eventsByDay.get(day) ?? [];
+      const free = holidayOf(day);
+      if (!ofDay.length && !dayEvents.length && !free.length && day > addDays(monday, 4)) return null;
       return <div key={day} className={day === today ? "ms-day ms-today" : "ms-day"}>
-        <h3>{WEEKDAYS[days.indexOf(day)]}, {shortDate(day, false)}</h3>
-        {ofDay.length ? <ul className="ms-lessons">{ofDay.map((lesson) => {
+        <h3>{WEEKDAYS[days.indexOf(day)]}, {shortDate(day, false)}{free.map((name) => <span key={name} className="ms-holiday-tag">{name}</span>)}</h3>
+        {ofDay.length || dayEvents.length ? <ul className="ms-lessons">{[
+          ...dayEvents.map((event, index) => ({ at: event.allDay ? "00:00" : berlinTime(event.start), event, index, lesson: null })),
+          ...ofDay.map((lesson) => ({ at: lesson.startTime, event: null, index: 0, lesson })),
+        ].sort((a, b) => a.at.localeCompare(b.at)).map(({ event, index, lesson }) => {
+          if (event) return <li key={`${event.uid}-${event.start.getTime()}-${index}`} className="ms-event">
+          <span className="ms-time">{event.allDay ? "ganztägig" : `${berlinTime(event.start)}–${berlinTime(event.end)}`}</span>
+          <span className="ms-event-title">{event.title}{event.location ? <small> · {event.location}</small> : null}</span>
+          <span className="ms-event-source">{event.source}</span>
+        </li>;
+          if (!lesson) return null;
           const key = `${lesson.contractId}:${lesson.originalDate}`;
           const off = lesson.status !== "PLANNED" && lesson.status !== "MOVED_HERE";
           return <li key={`${key}:${lesson.status}`} className={off ? "ms-lesson ms-lesson-off" : "ms-lesson"}>
@@ -115,7 +142,7 @@ async function Woche({ programId, week, open, canManage }: { programId: string; 
               <div className="form-actions field-wide"><Link className="button secondary" href={self}>Abbrechen</Link><SubmitButton>Speichern</SubmitButton></div>
             </form> : null}
           </li>;
-        })}</ul> : <p className="ms-muted">Kein Unterricht.</p>}
+        })}</ul> : <p className="ms-muted">{free.length ? "Unterrichtsfrei." : "Kein Unterricht."}</p>}
       </div>;
     })}
   </section>;
@@ -313,4 +340,62 @@ async function Ferien({ programId, canManage }: { programId: string; canManage: 
       </li>;
     })}</ul> : <div className="panel-empty">Noch keine Ferien eingetragen.</div>}
   </section>;
+}
+
+// ---------------------------------------------------------------- Kalender
+
+function fetchedText(date: Date | null) {
+  if (!date) return "noch nicht geladen";
+  return `zuletzt geladen ${new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date)} Uhr`;
+}
+
+async function Kalender({ programId, canManage }: { programId: string; canManage: boolean }) {
+  const sources = await getDb().msCalendarSource.findMany({ where: { programId }, orderBy: { createdAt: "asc" } });
+  return <section className="work-panel">
+    <div className="panel-heading"><div><CalendarSync size={18} /><h2>Eingebundene Kalender</h2></div>
+      {sources.length ? <form action={refreshCalendarsAction}><input type="hidden" name="returnTo" value="/unterricht?bereich=kalender" /><SubmitButton className="button small secondary"><RefreshCw size={14} />Jetzt aktualisieren</SubmitButton></form> : null}
+    </div>
+    <p className="ms-muted">Termine aus deinen Kalendern erscheinen im Wochenplan neben dem Unterricht. Die App liest nur, sie ändert nichts im Kalender. Aktualisiert wird alle 10 Minuten beim Öffnen des Wochenplans.</p>
+    {sources.length ? <ul className="ms-calendar-sources top-gap">{sources.map((source) => <li key={source.id} className={source.active ? "ms-calendar-source" : "ms-calendar-source ms-lesson-off"}>
+      <span className="ms-calendar-source-main"><strong>{source.name}</strong><small>{source.kind === "ICLOUD" ? `iCloud · ${source.username} · Kalender: ${source.calendarNames}` : "Kalender-Link"}</small>
+        <small className={source.lastError ? "ms-warning" : undefined}>{source.lastError ?? fetchedText(source.fetchedAt)}</small></span>
+      {canManage ? <span className="ms-actions"><details className="popover wide"><summary className="button small ghost">Bearbeiten</summary>
+        <form action={saveCalendarSourceAction} className="popover-panel form-grid"><h3>Kalender bearbeiten</h3><input type="hidden" name="id" value={source.id} /><input type="hidden" name="kind" value={source.kind} />
+          <CalendarFields kind={source.kind} source={source} />
+          <input type="hidden" name="activePresent" value="1" /><label className="check-control compact field-wide"><input type="checkbox" name="active" defaultChecked={source.active} /><span>Im Wochenplan anzeigen</span></label>
+          <div className="form-actions field-wide"><button type="submit" formAction={deleteCalendarSourceAction} className="button ghost">Entfernen</button><SubmitButton>Speichern</SubmitButton></div>
+        </form></details></span> : null}
+    </li>)}</ul> : <div className="panel-empty">Noch kein Kalender eingebunden.</div>}
+
+    {canManage ? <div className="ms-calendar-add top-gap">
+      <details className="ms-calendar-card" open={!sources.length}><summary><strong>iCloud-Kalender verbinden</strong><span>privat, empfohlen</span></summary>
+        <ol className="ms-steps">
+          <li>Auf <a href="https://account.apple.com" target="_blank" rel="noreferrer">account.apple.com</a> anmelden → „Anmelden und Sicherheit“ → „App-spezifische Passwörter“ → „+“, Name z. B. „Musikschule“.</li>
+          <li>Das angezeigte Passwort (Form xxxx-xxxx-xxxx-xxxx) unten eintragen. Dein normales Apple-Passwort wird nicht gebraucht.</li>
+          <li>Kalendernamen so eintragen, wie sie in der Kalender-App heißen. Mehrere mit Komma trennen, z. B. „Musikschule, Ferien“.</li>
+        </ol>
+        <form action={saveCalendarSourceAction} className="form-grid top-gap"><input type="hidden" name="kind" value="ICLOUD" /><CalendarFields kind="ICLOUD" />
+          <div className="form-actions field-wide"><SubmitButton>Verbinden</SubmitButton></div></form>
+        <p className="ms-muted">Die Zugangsdaten bleiben in der Datenbank auf diesem Mac und werden nur verschlüsselt an iCloud (caldav.icloud.com) gesendet. Du kannst das Passwort jederzeit bei Apple widerrufen.</p>
+      </details>
+      <details className="ms-calendar-card"><summary><strong>Kalender-Link (iCal) einbinden</strong><span>z. B. Google „Privatadresse im iCal-Format“</span></summary>
+        <form action={saveCalendarSourceAction} className="form-grid top-gap"><input type="hidden" name="kind" value="ICS" /><CalendarFields kind="ICS" />
+          <div className="form-actions field-wide"><SubmitButton>Einbinden</SubmitButton></div></form>
+        <p className="ms-muted">Achtung: Ein öffentlicher iCloud-Link macht den Kalender für jeden mit dem Link lesbar. Für Kalender mit Schülernamen lieber „iCloud-Kalender verbinden“ nutzen.</p>
+      </details>
+    </div> : null}
+  </section>;
+}
+
+function CalendarFields({ kind, source }: { kind: string; source?: { name: string; username: string | null; calendarNames: string; icsUrl: string | null } }) {
+  if (kind === "ICLOUD") return <>
+    <Field label="Bezeichnung"><input name="name" defaultValue={source?.name ?? "iCloud"} /></Field>
+    <Field label="Kalender (Name in der Kalender-App)"><input name="calendarNames" required defaultValue={source?.calendarNames ?? "Musikschule"} /></Field>
+    <Field label="Apple-ID (E-Mail)"><input name="username" type="email" required autoComplete="off" defaultValue={source?.username ?? ""} /></Field>
+    <Field label="App-spezifisches Passwort" hint={source ? "Leer lassen, um es zu behalten" : undefined}><input name="secret" type="password" autoComplete="new-password" required={!source} placeholder="xxxx-xxxx-xxxx-xxxx" /></Field>
+  </>;
+  return <>
+    <Field label="Bezeichnung"><input name="name" defaultValue={source?.name ?? "Kalender"} /></Field>
+    <Field label="Kalender-Link" wide><input name="icsUrl" required inputMode="url" defaultValue={source?.icsUrl ?? ""} placeholder="https://… oder webcal://…" /></Field>
+  </>;
 }

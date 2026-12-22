@@ -71,6 +71,15 @@ Die KI ist ausgeschaltet, bis sie unter **Bewertung → KI** eingeschaltet wird.
 
 Die App ersetzt keine Steuerberatung.
 
+## Kalender (iCloud) und Ferien
+
+1. Auf [account.apple.com](https://account.apple.com) unter **Anmelden und Sicherheit → App-spezifische Passwörter** ein Passwort erzeugen, z. B. mit dem Namen „Musikschule-App“.
+2. In der App **Unterricht → Kalender → iCloud-Kalender verbinden** öffnen: Apple-ID, das app-spezifische Passwort und die Kalendernamen eintragen, z. B. `Musikschule` oder `Musikschule, Ferien`.
+3. Die Termine erscheinen im **Wochenplan** zwischen den Unterrichtsstunden. Die App liest nur und ändert nichts im Kalender. Sie lädt höchstens alle 10 Minuten neu; ohne Internet zeigt sie den letzten Stand.
+4. Die Thüringer Schulferien kommen unter **Unterricht → Ferien und freie Tage** in die App. Sie stehen im Wochenplan als Markierung am Tag, und an diesen Tagen fällt der Unterricht aus.
+
+Das Passwort bleibt nur in der Datenbank auf dem Mac und kommt nicht in die Sicherung. Es lässt sich bei Apple jederzeit widerrufen. Ein öffentlicher iCloud-Link wird bewusst nicht empfohlen, weil darüber Schülernamen für jeden mit dem Link lesbar wären.
+
 ## Wo liegen die Daten?
 
 - Datenbank: `~/MobileMusikschule/data/musikschule.db`
