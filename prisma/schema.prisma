@@ -349,6 +349,7 @@ model Program {
   msInvoices            MsInvoice[]
   msDirectDebitBatches  MsDirectDebitBatch[]
   msWaitlist            MsWaitlistEntry[]
+  msCalendarSources     MsCalendarSource[]
   msAssessments         MsAssessment[]
   msTextModules         MsTextModule[]
   msReportCards         MsReportCard[]
@@ -1927,4 +1928,29 @@ model MsTrip {
   location   MsLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
 
   @@index([programId, date])
+}
+
+// Musikschule: eingebundene Kalender (iCloud über CalDAV mit app-spezifischem Passwort oder ein iCal-Link).
+// Die Termine werden nur gelesen und zwischengespeichert, damit der Wochenplan auch offline etwas zeigt.
+model MsCalendarSource {
+  id            String    @id
+  programId     String
+  kind          String    @default("ICLOUD")
+  name          String
+  serverUrl     String    @default("https://caldav.icloud.com/")
+  username      String?
+  secret        String?
+  calendarNames String    @default("Musikschule")
+  icsUrl        String?
+  active        Boolean   @default(true)
+  cacheJson     String?
+  cacheFrom     DateTime?
+  cacheTo       DateTime?
+  fetchedAt     DateTime?
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  program       Program   @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([programId, active])
 }

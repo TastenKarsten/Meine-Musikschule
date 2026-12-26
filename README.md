@@ -71,6 +71,25 @@ Die KI ist ausgeschaltet, bis sie unter **Bewertung → KI** eingeschaltet wird.
 
 Die App ersetzt keine Steuerberatung.
 
+## Kalender (iCloud) und Ferien
+
+1. Auf [account.apple.com](https://account.apple.com) unter **Anmelden und Sicherheit → App-spezifische Passwörter** ein Passwort erzeugen, z. B. mit dem Namen „Musikschule-App“.
+2. In der App **Unterricht → Kalender → iCloud-Kalender verbinden** öffnen: Apple-ID, das app-spezifische Passwort und die Kalendernamen eintragen, z. B. `Musikschule` oder `Musikschule, Ferien`.
+3. Die Termine erscheinen im **Wochenplan** neben den Unterrichtsstunden. Die App lädt höchstens alle 10 Minuten neu; ohne Internet zeigt sie den letzten Stand.
+4. Die Thüringer Schulferien kommen unter **Unterricht → Ferien und freie Tage** in die App. Sie stehen im Wochenplan als Markierung am Tag, und an diesen Tagen fällt der Unterricht aus.
+
+### Wochenplan bearbeiten
+
+Der Wochenplan ist ein Kalender: Tage als Spalten, Uhrzeit von oben nach unten. Unterricht ist blau, iCloud-Termine sind violett.
+
+- **Verschieben:** Eintrag mit der Maus ziehen. Auf iPhone und iPad den Eintrag kurz halten, dann ziehen. Bei Unterricht fragt die App, ob nur dieser Termin oder ab dann jede Woche verschoben wird; bei einer Terminserie aus iCloud, ob nur dieser Termin oder die ganze Serie.
+- **Ändern:** Eintrag antippen. Unterricht lässt sich dort verschieben, absagen (mit „wird nachgeholt“) oder wieder zurücknehmen. iCloud-Termine lassen sich mit Titel, Ort und Zeit ändern oder löschen.
+- **Neu eintragen:** In eine freie Stelle tippen. Dann entweder Unterricht für einen Vertrag als festen Wochentermin eintragen oder einen Termin in den iCloud-Kalender schreiben.
+- Änderungen an iCloud-Terminen landen direkt in deinem iCloud-Kalender und erscheinen auf allen Apple-Geräten. Termine aus einem Kalender-Link lassen sich nur ansehen.
+- Unter **Liste** gibt es weiterhin die Listenansicht.
+
+Das Passwort bleibt nur in der Datenbank auf dem Mac und kommt nicht in die Sicherung. Es lässt sich bei Apple jederzeit widerrufen. Ein öffentlicher iCloud-Link wird bewusst nicht empfohlen, weil darüber Schülernamen für jeden mit dem Link lesbar wären.
+
 ## Wo liegen die Daten?
 
 - Datenbank: `~/MobileMusikschule/data/musikschule.db`

@@ -127,3 +127,21 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 ## Start: ältere Version wird beendet
 
 - `scripts/musikschule-start.sh`: Läuft noch eine ältere Musikschule auf Port 3000, beendet das Startskript sie vor dem Start. So zeigt der Browser nach einem Update nicht weiter die alte Version. Ist der Port durch ein anderes Programm belegt, erscheint ein klarer Hinweis.
+
+## Kalender einbinden
+
+- `src/musikschule/kalender.ts` (neu): iCal lesen mit ical.js (MPL-2.0): Wiederholungen, Ausnahmen, ganztägige Termine, Zeitzone Europe/Berlin
+- `src/musikschule/kalender-service.ts`, `kalender-actions.ts` (neu): iCloud privat über CalDAV mit app-spezifischem Passwort, alternativ ein iCal-Link; nur lesen, Zwischenspeicher für 10 Minuten und für den Betrieb ohne Internet
+- Neue Tabelle `MsCalendarSource` (Migration `20261222120000_musikschule_kalender`, nur hinzufügend). Sie ist bewusst nicht in der Sicherung, weil sie das Passwort enthält.
+- `src/app/(director)/unterricht/page.tsx`: Bereich „Kalender“; der Wochenplan zeigt Kalendertermine nach Uhrzeit zwischen den Stunden und markiert Ferien am Tag
+- `scripts/test-desktop-runtime.mjs`, `src/app/globals.css`, `README.md`
+- `tests/musikschule-kalender.test.ts` (neu, nur erfundene Daten)
+
+## Wochenplan als Kalender, bearbeitbar
+
+- `src/musikschule/components/wochen-kalender.tsx` (neu): Wochenraster mit Tagen als Spalten und Zeitachse; Ziehen mit Maus, auf iPhone/iPad nach kurzem Halten; Dialoge zum Verschieben, Absagen, Zurücknehmen und Neu-Eintragen
+- `src/musikschule/kalender.ts`, `kalender-service.ts`, `kalender-actions.ts`: iCloud-Termine anlegen, ändern und löschen (CalDAV PUT/DELETE mit ETag-Prüfung); Serien: nur dieses Vorkommen (RECURRENCE-ID/EXDATE) oder die ganze Serie; Zeiten in Europe/Berlin. Nur Termin-Adressen aus dem letzten Abruf werden mit den Zugangsdaten aufgerufen.
+- `src/musikschule/unterricht.ts`, `unterricht-service.ts`, `unterricht-actions.ts`: Stunde einzeln verschieben (zurück an die alte Stelle hebt die Verlegung auf), festen Termin ab einer Woche dauerhaft verschieben, festen Termin am angeklickten Tag eintragen
+- `src/app/(director)/unterricht/page.tsx`: Umschalter Kalender/Liste
+- Keine Änderung an der Datenbank
+- Tests in `tests/musikschule-kalender.test.ts` und `tests/musikschule-unterricht.test.ts` (erfundene Daten, nachgebautes iCloud)

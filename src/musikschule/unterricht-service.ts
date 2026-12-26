@@ -5,7 +5,7 @@ import { vorgabenThueringen } from "@/musikschule/ferien-thueringen";
 import type { createPrismaClient } from "@/lib/db";
 import {
   BILLING_MODES, EXCEPTION_KINDS, addDays, HOLIDAY_KINDS, TARIFF_KINDS, TAX_RULES,
-  buildSchedule, dateFromKey, dayKey, isDayKey, isKey, isTime, minutesOf,
+  buildSchedule, dateFromKey, dayKey, isDayKey, isKey, isTime, minutesOf, weekdayOf,
   type Lesson, type ScheduleContract, type ScheduleHoliday,
 } from "@/musikschule/unterricht";
 
@@ -215,6 +215,33 @@ export async function endSlot(db: DatabaseClient, slotId: string, lastDate: stri
     else await tx.msLessonSlot.update({ where: { id: slotId }, data: { validUntil: dateFromKey(lastDate) } });
     await audit(tx, slot.contract.programId, actor, "UPDATE", "MsLessonSlot", slotId, `Fester Termin endet am ${lastDate}`);
   });
+}
+
+/**
+ * Verschiebt einen festen Wochentermin ab einer bestimmten Stunde dauerhaft auf einen anderen Tag bzw. eine andere Uhrzeit.
+ * Der bisherige Termin endet am Vortag, Dauer und Ort bleiben gleich. Ausfälle und Verlegungen davor bleiben erhalten.
+ */
+export async function moveSlot(db: DatabaseClient, input: { slotId: string; fromDate: string; newDate: string; newStartTime: string }, actor: string) {
+  if (!isDayKey(input.fromDate) || !isDayKey(input.newDate)) throw new Error("Gültiges Datum angeben.");
+  if (!isTime(input.newStartTime)) throw new Error("Uhrzeit im Format HH:MM angeben.");
+  return db.$transaction(async (tx) => {
+    const slot = await tx.msLessonSlot.findUniqueOrThrow({ where: { id: input.slotId } });
+    const validFrom = input.newDate < input.fromDate ? input.newDate : input.fromDate;
+    const lastOld = addDays(validFrom, -1);
+    if (lastOld < dayKey(slot.validFrom)) await tx.msLessonSlot.delete({ where: { id: slot.id } });
+    else await tx.msLessonSlot.update({ where: { id: slot.id }, data: { validUntil: dateFromKey(lastOld) } });
+    const created = await addSlotInTx(tx, slot.contractId, { weekday: weekdayOf(input.newDate), startTime: input.newStartTime, durationMinutes: slot.durationMinutes, locationId: slot.locationId, validFrom }, false, actor);
+    if (slot.validUntil) await tx.msLessonSlot.update({ where: { id: created.id }, data: { validUntil: slot.validUntil } });
+    return created;
+  });
+}
+
+/** Verlegt eine einzelne Stunde. Zurück auf Tag und Uhrzeit des festen Termins hebt die Verlegung auf. */
+export async function moveLesson(db: DatabaseClient, input: { contractId: string; slotId: string; originalDate: string; newDate: string; newStartTime: string }, actor: string) {
+  const slot = await db.msLessonSlot.findUniqueOrThrow({ where: { id: input.slotId } });
+  if (slot.contractId !== input.contractId) throw new Error("Termin gehört nicht zu diesem Vertrag.");
+  if (input.newDate === input.originalDate && input.newStartTime === slot.startTime) return removeException(db, input.contractId, input.originalDate, actor);
+  return recordException(db, { contractId: input.contractId, date: input.originalDate, kind: "MOVED", newDate: input.newDate, newStartTime: input.newStartTime }, actor);
 }
 
 // ---------------------------------------------------------------- Ferien

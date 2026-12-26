@@ -5,7 +5,7 @@ import { createPrismaClient } from "@/lib/db";
 import { createPerson } from "@/lib/inventory-service";
 import { createLocation, createSubject } from "@/musikschule/stammdaten-service";
 import { addDays, buildSchedule, countHeldLessons, earliestEndDate, mondayOf, parseEuroToCents, weekdayOf, type ScheduleContract } from "@/musikschule/unterricht";
-import { addSlot, createContract, createHoliday, createTariff, endContract, loadSchedule, recordException, removeException, updateContract } from "@/musikschule/unterricht-service";
+import { addSlot, createContract, createHoliday, createTariff, endContract, loadSchedule, moveLesson, moveSlot, recordException, removeException, updateContract } from "@/musikschule/unterricht-service";
 
 const db = createPrismaClient(process.env.DATABASE_URL);
 afterAll(async () => { await db.$disconnect(); });
@@ -126,6 +126,28 @@ describe("Musikschule: Unterricht in der Datenbank", () => {
     const schueler = await testSchueler("Ole");
     await createContract(db, TEST_PROGRAMM, { studentPersonId: schueler.id, tariffId: tarif.id, startDate: MONTAG }, null, ACTOR);
     await expect(db.person.delete({ where: { id: schueler.id } })).rejects.toThrow();
+  });
+});
+
+describe("Musikschule: Wochenkalender bearbeiten", () => {
+  it("verschiebt eine einzelne Stunde und nimmt die Verlegung beim Zurückschieben wieder zurück", async () => {
+    const schueler = await testSchueler("Wanda");
+    const vertrag = await createContract(db, TEST_PROGRAMM, { studentPersonId: schueler.id, tariffId: (await testTarif()).id, startDate: MONTAG }, { weekday: 3, startTime: "07:00" }, ACTOR);
+    const mittwoch = addDays(MONTAG, 9);
+    let woche = (await loadSchedule(db, TEST_PROGRAMM, addDays(MONTAG, 7), addDays(MONTAG, 13))).filter((stunde) => stunde.contractId === vertrag.id);
+    const stunde = woche[0];
+    expect(stunde).toMatchObject({ date: mittwoch, startTime: "07:00", status: "PLANNED" });
+    await moveLesson(db, { contractId: vertrag.id, slotId: stunde.slotId, originalDate: mittwoch, newDate: addDays(mittwoch, 1), newStartTime: "07:30" }, ACTOR);
+    woche = (await loadSchedule(db, TEST_PROGRAMM, addDays(MONTAG, 7), addDays(MONTAG, 13))).filter((eintrag) => eintrag.contractId === vertrag.id);
+    expect(woche.map((eintrag) => `${eintrag.date} ${eintrag.startTime} ${eintrag.status}`)).toEqual([`${mittwoch} 07:00 MOVED_AWAY`, `${addDays(mittwoch, 1)} 07:30 MOVED_HERE`]);
+    await moveLesson(db, { contractId: vertrag.id, slotId: stunde.slotId, originalDate: mittwoch, newDate: mittwoch, newStartTime: "07:00" }, ACTOR);
+    woche = (await loadSchedule(db, TEST_PROGRAMM, addDays(MONTAG, 7), addDays(MONTAG, 13))).filter((eintrag) => eintrag.contractId === vertrag.id);
+    expect(woche.map((eintrag) => eintrag.status)).toEqual(["PLANNED"]);
+
+    // Ab dieser Woche dauerhaft donnerstags 07:15: frühere Wochen bleiben am Mittwoch.
+    await moveSlot(db, { slotId: stunde.slotId, fromDate: mittwoch, newDate: addDays(mittwoch, 1), newStartTime: "07:15" }, ACTOR);
+    const plan = (await loadSchedule(db, TEST_PROGRAMM, MONTAG, addDays(MONTAG, 20))).filter((eintrag) => eintrag.contractId === vertrag.id);
+    expect(plan.map((eintrag) => `${eintrag.date} ${eintrag.startTime}`)).toEqual([`${addDays(MONTAG, 2)} 07:00`, `${addDays(mittwoch, 1)} 07:15`, `${addDays(mittwoch, 8)} 07:15`]);
   });
 });
 

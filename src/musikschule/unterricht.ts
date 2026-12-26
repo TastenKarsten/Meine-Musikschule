@@ -133,6 +133,8 @@ export type Lesson = {
   endTime: string;
   durationMinutes: number;
   contractId: string;
+  /** Fester Wochentermin, aus dem die Stunde entsteht. */
+  slotId: string;
   studentPersonId: string;
   studentName: string;
   subjectName: string | null;
@@ -175,6 +177,7 @@ export function buildSchedule(from: string, to: string, contracts: ScheduleContr
           endTime: timeOf(minutesOf(slot.startTime) + slot.durationMinutes),
           durationMinutes: slot.durationMinutes,
           contractId: contract.id,
+          slotId: slot.id,
           studentPersonId: contract.studentPersonId,
           studentName: contract.studentName,
           subjectName: contract.subjectName,
@@ -206,6 +209,7 @@ export function buildSchedule(from: string, to: string, contracts: ScheduleContr
         endTime: timeOf(minutesOf(startTime) + slot.durationMinutes),
         durationMinutes: slot.durationMinutes,
         contractId: contract.id,
+        slotId: slot.id,
         studentPersonId: contract.studentPersonId,
         studentName: contract.studentName,
         subjectName: contract.subjectName,
