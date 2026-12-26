@@ -1,5 +1,5 @@
 "use client";
-// Musikschule: Wochenplan als Kalender. Tage als Spalten, Uhrzeit als Achse. Stunden und iCloud-Termine
+// Musikschule: Wochenplan als Kalender. Tage als Spalten, Uhrzeit als Achse. Stunden und Kalendertermine
 // lassen sich anklicken und bearbeiten, mit der Maus ziehen oder auf iPhone/iPad nach kurzem Halten verschieben.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -394,7 +394,7 @@ function EventDialog({ dialog, returnTo, canManage }: { dialog: Extract<Dialog, 
   if (!editable) return <>
     <h2><CalendarPlus size={18} />{event.title}</h2>
     <p className="ms-muted">{when}{event.location ? ` · ${event.location}` : ""} · {event.source}</p>
-    <p className="ms-muted">{event.href ? "" : "Dieser Termin stammt aus einem Kalender-Link und lässt sich hier nur ansehen."}</p>
+    <p className="ms-muted">{event.href ? "" : "Dieser Termin lässt sich hier nur ansehen."}</p>
   </>;
   const hidden = <>
     <input type="hidden" name="returnTo" value={returnTo} />
@@ -422,11 +422,11 @@ function EventDialog({ dialog, returnTo, canManage }: { dialog: Extract<Dialog, 
       </>}
       <div className="form-actions field-wide"><SubmitButton>Speichern</SubmitButton></div>
     </form>
-    {!moved ? <form action={deleteCalendarEventAction} className="top-gap" onSubmit={(submit) => { if (!window.confirm(event.recurring && scope === "series" ? "Die ganze Serie in iCloud löschen?" : "Diesen Termin in iCloud löschen?")) submit.preventDefault(); }}>
+    {!moved ? <form action={deleteCalendarEventAction} className="top-gap" onSubmit={(submit) => { if (!window.confirm(event.recurring && scope === "series" ? "Die ganze Serie im Kalender löschen?" : "Diesen Termin im Kalender löschen?")) submit.preventDefault(); }}>
       {hidden}
       <SubmitButton className="button secondary danger">{event.recurring && scope === "series" ? "Serie löschen" : "Termin löschen"}</SubmitButton>
     </form> : null}
-    <p className="ms-muted wk-note">Änderungen werden direkt in deinem iCloud-Kalender gespeichert und erscheinen auch auf deinen Apple-Geräten.</p>
+    <p className="ms-muted wk-note">Änderungen werden direkt in deinem Kalender gespeichert und erscheinen auch auf deinen anderen Geräten, wenn der Kalender abgeglichen wird.</p>
   </>;
 }
 
@@ -462,7 +462,7 @@ function NewDialog({ dialog, returnTo, contracts, calendars }: { dialog: Extract
         <Field label="Beginn"><input type="time" name="startTime" required step={300} defaultValue={dialog.time} /></Field>
         <Field label="Ende"><input type="time" name="endTime" required step={300} defaultValue={endDefault} /></Field>
       </>}
-      <div className="form-actions field-wide"><SubmitButton>In iCloud eintragen</SubmitButton></div>
-    </form> : <p className="ms-muted top-gap">Noch kein iCloud-Kalender verbunden. <Link href="/unterricht?bereich=kalender">Kalender verbinden</Link></p>) : null}
+      <div className="form-actions field-wide"><SubmitButton>In den Kalender eintragen</SubmitButton></div>
+    </form> : <p className="ms-muted top-gap">Noch kein Kalender verbunden. <Link href="/unterricht?bereich=kalender">Kalender verbinden</Link></p>) : null}
   </>;
 }

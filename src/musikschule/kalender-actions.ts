@@ -56,11 +56,11 @@ function scope(formData: FormData) {
   return text(formData, "scope") === "series" ? "series" as const : "single" as const;
 }
 
-/** Termin in iCloud anlegen oder ändern. */
+/** Termin im verbundenen Kalender anlegen oder ändern. */
 export async function saveCalendarEventAction(formData: FormData) {
   const returnTo = safeReturn(formData, "/unterricht");
   const href = text(formData, "href");
-  await run(returnTo, href ? "Termin in iCloud geändert." : "Termin in iCloud angelegt.", async () => {
+  await run(returnTo, href ? "Termin geändert." : "Termin angelegt.", async () => {
     const username = await actor("MANAGE_PEOPLE");
     const program = await programId();
     if (href) return updateCalendarEvent(getDb(), program, { sourceId: text(formData, "sourceId"), href, occurrence: optional(formData, "occurrence"), scope: scope(formData), ...eventChange(formData) }, username);
@@ -71,7 +71,7 @@ export async function saveCalendarEventAction(formData: FormData) {
 
 export async function deleteCalendarEventAction(formData: FormData) {
   const returnTo = safeReturn(formData, "/unterricht");
-  await run(returnTo, "Termin in iCloud gelöscht.", async () => deleteCalendarEvent(getDb(), await programId(), {
+  await run(returnTo, "Termin gelöscht.", async () => deleteCalendarEvent(getDb(), await programId(), {
     sourceId: text(formData, "sourceId"), href: text(formData, "href"), occurrence: optional(formData, "occurrence"), scope: scope(formData),
   }, await actor("MANAGE_PEOPLE")));
 }

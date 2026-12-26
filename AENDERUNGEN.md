@@ -145,3 +145,12 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/(director)/unterricht/page.tsx`: Umschalter Kalender/Liste
 - Keine Änderung an der Datenbank
 - Tests in `tests/musikschule-kalender.test.ts` und `tests/musikschule-unterricht.test.ts` (erfundene Daten, nachgebautes iCloud)
+
+## Kalender-App des Macs ohne Passwort
+
+- `scripts/mac-kalender/` (neu): kleines Hilfsprogramm (Swift, EventKit), das Termine der genannten Kalender liest, anlegt, ändert und löscht; `bauen.sh` baut es beim Start nach `~/Library/Application Support/MobileMusikschule`, nur bei geändertem Quelltext
+- `scripts/musikschule-start.sh`: ruft `bauen.sh` auf; ohne Hilfsprogramm läuft die App weiter
+- `src/musikschule/kalender-mac.ts` (neu), `kalender-service.ts`, `kalender-actions.ts`, `kalender.ts`: neue Kalenderart `MAC`
+- `src/app/(director)/unterricht/page.tsx`, `src/musikschule/components/wochen-kalender.tsx`: Verbinden ohne Passwort, neutrale Texte statt „iCloud“
+- Keine Änderung an der Datenbank
+- `tests/musikschule-kalender-mac.test.ts` (neu, erfundene Daten, nachgebildetes Hilfsprogramm)

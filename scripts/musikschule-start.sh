@@ -31,6 +31,9 @@ if [ ! -d node_modules ] || [ ! -f .next/BUILD_ID ] || [ "$(cat .next/.musikschu
   echo "$STAND" > .next/.musikschule-stand
 fi
 
+# Hilfsprogramm für die Kalender-App. Fehlt es, läuft die Musikschule trotzdem.
+bash scripts/mac-kalender/bauen.sh || echo "Hinweis: Das Kalender-Hilfsprogramm konnte nicht gebaut werden."
+
 echo "Datenbank wird geprüft …"
 npm run db:deploy
 
