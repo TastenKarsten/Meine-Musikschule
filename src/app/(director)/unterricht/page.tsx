@@ -415,9 +415,9 @@ async function Kalender({ programId, canManage }: { programId: string; canManage
     <div className="panel-heading"><div><CalendarSync size={18} /><h2>Eingebundene Kalender</h2></div>
       {sources.length ? <form action={refreshCalendarsAction}><input type="hidden" name="returnTo" value="/unterricht?bereich=kalender" /><SubmitButton className="button small secondary"><RefreshCw size={14} />Jetzt aktualisieren</SubmitButton></form> : null}
     </div>
-    <p className="ms-muted">Termine aus deinen Kalendern erscheinen im Wochenplan neben dem Unterricht. Die App liest nur, sie ändert nichts im Kalender. Aktualisiert wird alle 10 Minuten beim Öffnen des Wochenplans.</p>
+    <p className="ms-muted">Termine aus deinen Kalendern erscheinen im Wochenplan neben dem Unterricht. Was du dort änderst, wird direkt im Kalender gespeichert. Aktualisiert wird beim Öffnen des Wochenplans.</p>
     {sources.length ? <ul className="ms-calendar-sources top-gap">{sources.map((source) => <li key={source.id} className={source.active ? "ms-calendar-source" : "ms-calendar-source ms-lesson-off"}>
-      <span className="ms-calendar-source-main"><strong>{source.name}</strong><small>{source.kind === "ICLOUD" ? `iCloud · ${source.username} · Kalender: ${source.calendarNames}` : "Kalender-Link"}</small>
+      <span className="ms-calendar-source-main"><strong>{source.name}</strong><small>{source.kind === "ICLOUD" ? `iCloud · ${source.username} · Kalender: ${source.calendarNames}` : source.kind === "MAC" ? `Kalender-App auf diesem Mac · Kalender: ${source.calendarNames}` : "Kalender-Link"}</small>
         <small className={source.lastError ? "ms-warning" : undefined}>{source.lastError ?? fetchedText(source.fetchedAt)}</small></span>
       {canManage ? <span className="ms-actions"><details className="popover wide"><summary className="button small ghost">Bearbeiten</summary>
         <form action={saveCalendarSourceAction} className="popover-panel form-grid"><h3>Kalender bearbeiten</h3><input type="hidden" name="id" value={source.id} /><input type="hidden" name="kind" value={source.kind} />
@@ -428,7 +428,13 @@ async function Kalender({ programId, canManage }: { programId: string; canManage
     </li>)}</ul> : <div className="panel-empty">Noch kein Kalender eingebunden.</div>}
 
     {canManage ? <div className="ms-calendar-add top-gap">
-      <details className="ms-calendar-card" open={!sources.length}><summary><strong>iCloud-Kalender verbinden</strong><span>privat, empfohlen</span></summary>
+      <details className="ms-calendar-card" open={!sources.length}><summary><strong>Kalender-App auf diesem Mac verbinden</strong><span>ohne Passwort, empfohlen</span></summary>
+        <p className="ms-muted">Trag ein, welche Kalender im Wochenplan erscheinen sollen, so wie sie in der Kalender-App heißen. Mehrere mit Komma trennen. Beim ersten Mal fragt der Mac, ob „Musikschule Kalender“ zugreifen darf: „Erlauben“ bzw. „Vollen Zugriff erlauben“ anklicken.</p>
+        <form action={saveCalendarSourceAction} className="form-grid top-gap"><input type="hidden" name="kind" value="MAC" /><CalendarFields kind="MAC" />
+          <div className="form-actions field-wide"><SubmitButton>Verbinden</SubmitButton></div></form>
+        <p className="ms-muted">Gelesen und geändert werden nur die genannten Kalender. Die Termine bleiben auf diesem Mac.</p>
+      </details>
+      <details className="ms-calendar-card"><summary><strong>iCloud-Kalender verbinden</strong><span>mit app-spezifischem Passwort</span></summary>
         <ol className="ms-steps">
           <li>Auf <a href="https://account.apple.com" target="_blank" rel="noreferrer">account.apple.com</a> anmelden → „Anmelden und Sicherheit“ → „App-spezifische Passwörter“ → „+“, Name z. B. „Musikschule“.</li>
           <li>Das angezeigte Passwort (Form xxxx-xxxx-xxxx-xxxx) unten eintragen. Dein normales Apple-Passwort wird nicht gebraucht.</li>
@@ -448,6 +454,10 @@ async function Kalender({ programId, canManage }: { programId: string; canManage
 }
 
 function CalendarFields({ kind, source }: { kind: string; source?: { name: string; username: string | null; calendarNames: string; icsUrl: string | null } }) {
+  if (kind === "MAC") return <>
+    <Field label="Bezeichnung"><input name="name" defaultValue={source?.name ?? "Mac-Kalender"} /></Field>
+    <Field label="Kalender (Name in der Kalender-App)"><input name="calendarNames" required defaultValue={source?.calendarNames ?? "Musikschule"} /></Field>
+  </>;
   if (kind === "ICLOUD") return <>
     <Field label="Bezeichnung"><input name="name" defaultValue={source?.name ?? "iCloud"} /></Field>
     <Field label="Kalender (Name in der Kalender-App)"><input name="calendarNames" required defaultValue={source?.calendarNames ?? "Musikschule"} /></Field>

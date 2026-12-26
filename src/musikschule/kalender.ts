@@ -10,7 +10,7 @@ export type CalendarEvent = {
   allDay: boolean;
   location: string | null;
   source: string;
-  /** Nur bei iCloud: Kalenderquelle und Adresse des Termins, damit er in der App bearbeitet werden kann. */
+  /** Nur bei iCloud und Mac: Kalenderquelle und Adresse (Mac: Kennung) des Termins, damit er in der App bearbeitet werden kann. */
   sourceId: string | null;
   href: string | null;
   calendar: string | null;
@@ -184,7 +184,7 @@ export type EventChange = { title: string; location: string | null; date: string
 const DATE_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_KEY = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-function checkChange(change: EventChange) {
+export function checkChange(change: EventChange) {
   const title = change.title.trim();
   if (!title) throw new Error("Titel des Termins angeben.");
   if (!DATE_KEY.test(change.date)) throw new Error("Gültigen Tag angeben.");

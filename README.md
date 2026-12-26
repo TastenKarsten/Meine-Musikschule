@@ -71,7 +71,11 @@ Die KI ist ausgeschaltet, bis sie unter **Bewertung → KI** eingeschaltet wird.
 
 Die App ersetzt keine Steuerberatung.
 
-## Kalender (iCloud) und Ferien
+## Kalender und Ferien
+
+**Am einfachsten ohne Passwort:** In der App **Unterricht → Kalender → Kalender-App auf diesem Mac verbinden** öffnen, die Namen der Kalender eintragen, z. B. `Musikschule, Ferien/Feiertage`, und auf **Verbinden** klicken. Beim ersten Mal fragt der Mac, ob „Musikschule Kalender“ zugreifen darf. Das kleine Hilfsprogramm dafür baut die App beim Start selbst (nötig sind Apples kostenlose Befehlszeilenwerkzeuge, `xcode-select --install`). Termine mit Eingeladenen lassen sich nur ansehen, damit keine Nachrichten verschickt werden. Jeder Mac, auf dem die App läuft, braucht die Erlaubnis einmal selbst.
+
+Alternativ direkt über iCloud:
 
 1. Auf [account.apple.com](https://account.apple.com) unter **Anmelden und Sicherheit → App-spezifische Passwörter** ein Passwort erzeugen, z. B. mit dem Namen „Musikschule-App“.
 2. In der App **Unterricht → Kalender → iCloud-Kalender verbinden** öffnen: Apple-ID, das app-spezifische Passwort und die Kalendernamen eintragen, z. B. `Musikschule` oder `Musikschule, Ferien`.
@@ -80,15 +84,15 @@ Die App ersetzt keine Steuerberatung.
 
 ### Wochenplan bearbeiten
 
-Der Wochenplan ist ein Kalender: Tage als Spalten, Uhrzeit von oben nach unten. Unterricht ist blau, iCloud-Termine sind violett.
+Der Wochenplan ist ein Kalender: Tage als Spalten, Uhrzeit von oben nach unten. Unterricht ist blau, Kalendertermine sind violett.
 
-- **Verschieben:** Eintrag mit der Maus ziehen. Auf iPhone und iPad den Eintrag kurz halten, dann ziehen. Bei Unterricht fragt die App, ob nur dieser Termin oder ab dann jede Woche verschoben wird; bei einer Terminserie aus iCloud, ob nur dieser Termin oder die ganze Serie.
-- **Ändern:** Eintrag antippen. Unterricht lässt sich dort verschieben, absagen (mit „wird nachgeholt“) oder wieder zurücknehmen. iCloud-Termine lassen sich mit Titel, Ort und Zeit ändern oder löschen.
-- **Neu eintragen:** In eine freie Stelle tippen. Dann entweder Unterricht für einen Vertrag als festen Wochentermin eintragen oder einen Termin in den iCloud-Kalender schreiben.
-- Änderungen an iCloud-Terminen landen direkt in deinem iCloud-Kalender und erscheinen auf allen Apple-Geräten. Termine aus einem Kalender-Link lassen sich nur ansehen.
+- **Verschieben:** Eintrag mit der Maus ziehen. Auf iPhone und iPad den Eintrag kurz halten, dann ziehen. Bei Unterricht fragt die App, ob nur dieser Termin oder ab dann jede Woche verschoben wird; bei einer Terminserie aus dem Kalender, ob nur dieser Termin oder die ganze Serie.
+- **Ändern:** Eintrag antippen. Unterricht lässt sich dort verschieben, absagen (mit „wird nachgeholt“) oder wieder zurücknehmen. Kalendertermine lassen sich mit Titel, Ort und Zeit ändern oder löschen.
+- **Neu eintragen:** In eine freie Stelle tippen. Dann entweder Unterricht für einen Vertrag als festen Wochentermin eintragen oder einen Termin in den Kalender schreiben.
+- Änderungen an Kalenderterminen landen direkt in deinem Kalender und erscheinen auf allen Geräten, mit denen er abgeglichen wird. Termine aus einem Kalender-Link lassen sich nur ansehen.
 - Unter **Liste** gibt es weiterhin die Listenansicht.
 
-Das Passwort bleibt nur in der Datenbank auf dem Mac und kommt nicht in die Sicherung. Es lässt sich bei Apple jederzeit widerrufen. Ein öffentlicher iCloud-Link wird bewusst nicht empfohlen, weil darüber Schülernamen für jeden mit dem Link lesbar wären.
+Das iCloud-Passwort bleibt nur in der Datenbank auf dem Mac und kommt nicht in die Sicherung. Es lässt sich bei Apple jederzeit widerrufen. Ein öffentlicher iCloud-Link wird bewusst nicht empfohlen, weil darüber Schülernamen für jeden mit dem Link lesbar wären.
 
 ## Wo liegen die Daten?
 

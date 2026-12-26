@@ -2,15 +2,18 @@
 // iCloud wird über CalDAV mit einem app-spezifischen Passwort gelesen; so bleibt der Kalender privat
 // (kein öffentlicher Link). Daten gehen nur zwischen diesem Mac und dem Kalenderdienst hin und her.
 import { randomUUID } from "node:crypto";
+import { askMac, fetchMacEvents, macBridge, macCalendarEvents, macChange, type MacBridge, type MacEvent } from "@/musikschule/kalender-mac";
 import type { createPrismaClient } from "@/lib/db";
 import { buildEventIcs, calendarQueryBody, editEventIcs, parseIcsEvents, parseMultistatus, removeOccurrenceIcs, sameCalendarName, splitCalendarNames, type CalendarEvent, type CalendarItem, type EventChange } from "@/musikschule/kalender";
 
 type DatabaseClient = ReturnType<typeof createPrismaClient>;
 type Fetch = typeof fetch;
 
-export const CALENDAR_KINDS = { ICLOUD: "iCloud (privat, mit app-spezifischem Passwort)", ICS: "Kalender-Link (iCal/ics)" } as const;
+export const CALENDAR_KINDS = { MAC: "Kalender-App auf diesem Mac", ICLOUD: "iCloud (privat, mit app-spezifischem Passwort)", ICS: "Kalender-Link (iCal/ics)" } as const;
 
 const REFRESH_MS = 10 * 60 * 1000;
+/** Die Kalender-App liegt auf demselben Mac, dort darf öfter nachgesehen werden. */
+const REFRESH_MAC_MS = 60 * 1000;
 const WINDOW_BEFORE_DAYS = 45;
 const WINDOW_AFTER_DAYS = 200;
 const TIMEOUT_MS = 15_000;
@@ -38,11 +41,15 @@ export type CalendarSourceInput = { kind: string; name: string; username?: strin
 
 export async function saveCalendarSource(db: DatabaseClient, programId: string, input: CalendarSourceInput, actor: string, id?: string) {
   if (!Object.prototype.hasOwnProperty.call(CALENDAR_KINDS, input.kind)) throw new Error("Art des Kalenders wählen.");
-  const name = input.name.trim() || (input.kind === "ICLOUD" ? "iCloud" : "Kalender");
+  const name = input.name.trim() || (input.kind === "ICLOUD" ? "iCloud" : input.kind === "MAC" ? "Mac-Kalender" : "Kalender");
   const existing = id ? await db.msCalendarSource.findUnique({ where: { id } }) : null;
   if (id && (!existing || existing.programId !== programId)) throw new Error("Kalender nicht gefunden.");
   let data: { kind: string; name: string; username: string | null; secret: string | null; calendarNames: string; icsUrl: string | null };
-  if (input.kind === "ICLOUD") {
+  if (input.kind === "MAC") {
+    const names = splitCalendarNames(input.calendarNames ?? "");
+    if (!names.length) throw new Error("Namen des Kalenders angeben, z. B. Musikschule.");
+    data = { kind: "MAC", name, username: null, secret: null, calendarNames: names.join(", "), icsUrl: null };
+  } else if (input.kind === "ICLOUD") {
     const username = clean(input.username);
     if (!username || !username.includes("@")) throw new Error("Apple-ID (E-Mail-Adresse) angeben.");
     // Leeres Passwortfeld beim Bearbeiten: bisheriges Passwort behalten.
@@ -172,17 +179,27 @@ function cachedItems(source: { cacheJson: string | null }): CalendarItem[] {
   }
 }
 
+function cachedMacEvents(source: { cacheJson: string | null }): MacEvent[] {
+  try {
+    return source.cacheJson ? JSON.parse(source.cacheJson) as MacEvent[] : [];
+  } catch {
+    return [];
+  }
+}
+
 function addDaysUtc(date: Date, days: number) {
   return new Date(date.getTime() + days * 86_400_000);
 }
 
 type Source = Awaited<ReturnType<DatabaseClient["msCalendarSource"]["findFirstOrThrow"]>>;
 
-async function refresh(db: DatabaseClient, source: Source, fetchImpl: Fetch, now: Date) {
+async function refresh(db: DatabaseClient, source: Source, fetchImpl: Fetch, now: Date, mac: MacBridge, ask: boolean) {
   const from = addDaysUtc(now, -WINDOW_BEFORE_DAYS);
   const to = addDaysUtc(now, WINDOW_AFTER_DAYS);
   try {
-    const texts = source.kind === "ICLOUD"
+    const texts = source.kind === "MAC"
+      ? await fetchMacEvents(mac, splitCalendarNames(source.calendarNames), from, to, ask)
+      : source.kind === "ICLOUD"
       ? await fetchCalDav(fetchImpl, { serverUrl: source.serverUrl, username: source.username ?? "", secret: source.secret ?? "", calendarNames: source.calendarNames }, from, to)
       : await fetchIcs(fetchImpl, source.icsUrl ?? "");
     return db.msCalendarSource.update({ where: { id: source.id }, data: { cacheJson: JSON.stringify(texts), cacheFrom: from, cacheTo: to, fetchedAt: now, lastError: null } });
@@ -196,17 +213,27 @@ async function refresh(db: DatabaseClient, source: Source, fetchImpl: Fetch, now
  * Termine aller aktiven Kalender im Zeitraum. Der Zwischenspeicher wird höchstens alle 10 Minuten erneuert;
  * ist der Kalenderdienst nicht erreichbar, werden die zuletzt geladenen Termine gezeigt.
  */
-export async function loadCalendarEvents(db: DatabaseClient, programId: string, from: Date, to: Date, options: { force?: boolean; fetchImpl?: Fetch; now?: Date } = {}) {
+export async function loadCalendarEvents(db: DatabaseClient, programId: string, from: Date, to: Date, options: { force?: boolean; fetchImpl?: Fetch; now?: Date; mac?: MacBridge } = {}) {
   const now = options.now ?? new Date();
   const fetchImpl = options.fetchImpl ?? fetch;
+  const mac = options.mac ?? macBridge;
   const sources = await db.msCalendarSource.findMany({ where: { programId, active: true }, orderBy: { createdAt: "asc" } });
   const events: CalendarEvent[] = [];
   const problems: Array<{ name: string; message: string }> = [];
   for (let source of sources) {
-    const stale = !source.fetchedAt || now.getTime() - source.fetchedAt.getTime() > REFRESH_MS;
+    const stale = !source.fetchedAt || now.getTime() - source.fetchedAt.getTime() > (source.kind === "MAC" ? REFRESH_MAC_MS : REFRESH_MS);
     const outside = !source.cacheFrom || !source.cacheTo || from < source.cacheFrom || to > source.cacheTo;
-    if (options.force || stale || (outside && !source.lastError)) source = await refresh(db, source, fetchImpl, now);
+    if (options.force || stale || (outside && !source.lastError)) source = await refresh(db, source, fetchImpl, now, mac, Boolean(options.force));
     if (source.lastError) problems.push({ name: source.name, message: source.lastError });
+    if (source.kind === "MAC") {
+      let found = cachedMacEvents(source);
+      if (!source.lastError && source.cacheFrom && source.cacheTo && (from < source.cacheFrom || to > source.cacheTo)) {
+        // Woche außerhalb des gespeicherten Zeitraums: einzeln abfragen, dort nur ansehen.
+        try { found = (await fetchMacEvents(mac, splitCalendarNames(source.calendarNames), from, to)).map((event) => ({ ...event, editable: false })); } catch { /* nur gespeicherte Termine zeigen */ }
+      }
+      events.push(...macCalendarEvents(found, from, to, source.name, source.id));
+      continue;
+    }
     let texts = cachedItems(source);
     // Liegt die angezeigte Woche außerhalb des gespeicherten Zeitraums, wird sie einzeln abgefragt.
     if (texts.length && source.cacheFrom && source.cacheTo && (from < source.cacheFrom || to > source.cacheTo) && source.kind === "ICLOUD") {
@@ -220,12 +247,34 @@ export async function loadCalendarEvents(db: DatabaseClient, programId: string, 
   return { events, problems, sources: sources.length };
 }
 
-// ---------- Termine in iCloud anlegen, ändern, löschen ----------
+// ---------- Termine anlegen, ändern, löschen (iCloud und Mac) ----------
 
-/** iCloud-Kalender, in die geschrieben werden kann (für die Auswahl beim Anlegen). */
+/** Kalender (iCloud und Mac), in die geschrieben werden kann (für die Auswahl beim Anlegen). */
 export async function writableCalendars(db: DatabaseClient, programId: string) {
-  const sources = await db.msCalendarSource.findMany({ where: { programId, active: true, kind: "ICLOUD" }, orderBy: { createdAt: "asc" } });
+  const sources = await db.msCalendarSource.findMany({ where: { programId, active: true, kind: { in: ["ICLOUD", "MAC"] } }, orderBy: { createdAt: "asc" } });
   return sources.flatMap((source) => splitCalendarNames(source.calendarNames).map((name) => ({ sourceId: source.id, source: source.name, calendar: name })));
+}
+
+/** Verbundener Mac-Kalender oder null, wenn die Quelle eine andere Art hat. */
+async function macSource(db: DatabaseClient, programId: string, sourceId: string) {
+  const source = await db.msCalendarSource.findUnique({ where: { id: sourceId } });
+  return source && source.programId === programId && source.active && source.kind === "MAC" ? source : null;
+}
+
+/** Nur Termine aus dem letzten Abruf lassen sich ändern. Schlägt es fehl, wird beim nächsten Anzeigen neu geladen. */
+async function changeMac(db: DatabaseClient, mac: MacBridge, source: Source, input: { href: string; occurrence: string | null; scope: "single" | "series" }, action: "update" | "delete", change: Record<string, unknown>) {
+  const seen = cachedMacEvents(source).find((event) => event.editable && event.id === input.href && (event.occurrence ?? null) === (input.occurrence ?? null));
+  if (!seen) throw new Error("Termin nicht gefunden. Bitte den Kalender aktualisieren.");
+  if (action === "update" && input.scope === "series" && seen.recurring) {
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: seen.allDay ? "UTC" : "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(seen.occurrence ?? seen.start));
+    if (day !== change.day) throw new Error("Bei einer Serie lassen sich hier Uhrzeit, Titel und Ort ändern. Den Wochentag bitte in der Kalender-App ändern oder nur diesen Termin verschieben.");
+  }
+  try {
+    await askMac(mac, { ...change, action, calendars: splitCalendarNames(source.calendarNames), id: seen.id, start: seen.start, modified: seen.modified, scope: seen.recurring ? input.scope : "single" });
+  } catch (error) {
+    await db.msCalendarSource.update({ where: { id: source.id }, data: { fetchedAt: null } });
+    throw error;
+  }
 }
 
 async function iCloudSource(db: DatabaseClient, programId: string, sourceId: string) {
@@ -262,9 +311,16 @@ function knownHref(source: { cacheJson: string | null }, href: string) {
   return item;
 }
 
-type WriteOptions = { fetchImpl?: Fetch; now?: Date };
+type WriteOptions = { fetchImpl?: Fetch; now?: Date; mac?: MacBridge };
 
 export async function createCalendarEvent(db: DatabaseClient, programId: string, input: { sourceId: string; calendar: string } & EventChange, actor: string, options: WriteOptions = {}) {
+  const macKalender = await macSource(db, programId, input.sourceId);
+  if (macKalender) {
+    const calendar = splitCalendarNames(macKalender.calendarNames).find((name) => sameCalendarName(name, input.calendar));
+    if (!calendar) throw new Error(`Kalender „${input.calendar}“ nicht gefunden.`);
+    await askMac(options.mac ?? macBridge, { ...macChange(input), action: "create", calendar });
+    return afterWrite(db, programId, macKalender.id, actor, `Kalendertermin in „${calendar}“ angelegt`);
+  }
   const fetchImpl = options.fetchImpl ?? fetch;
   const { source, account, auth } = await iCloudSource(db, programId, input.sourceId);
   const calendars = await findCalendars(fetchImpl, account);
@@ -277,6 +333,11 @@ export async function createCalendarEvent(db: DatabaseClient, programId: string,
 }
 
 export async function updateCalendarEvent(db: DatabaseClient, programId: string, input: { sourceId: string; href: string; occurrence: string | null; scope: "single" | "series" } & EventChange, actor: string, options: WriteOptions = {}) {
+  const macKalender = await macSource(db, programId, input.sourceId);
+  if (macKalender) {
+    await changeMac(db, options.mac ?? macBridge, macKalender, input, "update", { ...macChange(input), day: input.date });
+    return afterWrite(db, programId, macKalender.id, actor, input.occurrence && input.scope === "single" ? "Kalendertermin (ein Vorkommen) geändert" : "Kalendertermin geändert");
+  }
   const fetchImpl = options.fetchImpl ?? fetch;
   const { source, auth } = await iCloudSource(db, programId, input.sourceId);
   knownHref(source, input.href);
@@ -287,6 +348,11 @@ export async function updateCalendarEvent(db: DatabaseClient, programId: string,
 }
 
 export async function deleteCalendarEvent(db: DatabaseClient, programId: string, input: { sourceId: string; href: string; occurrence: string | null; scope: "single" | "series" }, actor: string, options: WriteOptions = {}) {
+  const macKalender = await macSource(db, programId, input.sourceId);
+  if (macKalender) {
+    await changeMac(db, options.mac ?? macBridge, macKalender, input, "delete", {});
+    return afterWrite(db, programId, macKalender.id, actor, input.occurrence && input.scope === "single" ? "Kalendertermin (ein Vorkommen) gelöscht" : "Kalendertermin gelöscht");
+  }
   const fetchImpl = options.fetchImpl ?? fetch;
   const { source, auth } = await iCloudSource(db, programId, input.sourceId);
   knownHref(source, input.href);
