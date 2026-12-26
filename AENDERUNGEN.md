@@ -136,3 +136,12 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/(director)/unterricht/page.tsx`: Bereich „Kalender“; der Wochenplan zeigt Kalendertermine nach Uhrzeit zwischen den Stunden und markiert Ferien am Tag
 - `scripts/test-desktop-runtime.mjs`, `src/app/globals.css`, `README.md`
 - `tests/musikschule-kalender.test.ts` (neu, nur erfundene Daten)
+
+## Wochenplan als Kalender, bearbeitbar
+
+- `src/musikschule/components/wochen-kalender.tsx` (neu): Wochenraster mit Tagen als Spalten und Zeitachse; Ziehen mit Maus, auf iPhone/iPad nach kurzem Halten; Dialoge zum Verschieben, Absagen, Zurücknehmen und Neu-Eintragen
+- `src/musikschule/kalender.ts`, `kalender-service.ts`, `kalender-actions.ts`: iCloud-Termine anlegen, ändern und löschen (CalDAV PUT/DELETE mit ETag-Prüfung); Serien: nur dieses Vorkommen (RECURRENCE-ID/EXDATE) oder die ganze Serie; Zeiten in Europe/Berlin. Nur Termin-Adressen aus dem letzten Abruf werden mit den Zugangsdaten aufgerufen.
+- `src/musikschule/unterricht.ts`, `unterricht-service.ts`, `unterricht-actions.ts`: Stunde einzeln verschieben (zurück an die alte Stelle hebt die Verlegung auf), festen Termin ab einer Woche dauerhaft verschieben, festen Termin am angeklickten Tag eintragen
+- `src/app/(director)/unterricht/page.tsx`: Umschalter Kalender/Liste
+- Keine Änderung an der Datenbank
+- Tests in `tests/musikschule-kalender.test.ts` und `tests/musikschule-unterricht.test.ts` (erfundene Daten, nachgebautes iCloud)

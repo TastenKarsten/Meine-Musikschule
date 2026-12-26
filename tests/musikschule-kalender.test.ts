@@ -2,8 +2,8 @@
 // der Kalenderdienst wird nachgebildet; es gibt keine Verbindung ins Internet.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPrismaClient } from "@/lib/db";
-import { berlinTime, eventDays, parseIcsEvents, parseMultistatus } from "@/musikschule/kalender";
-import { deleteCalendarSource, fetchCalDav, loadCalendarEvents, saveCalendarSource } from "@/musikschule/kalender-service";
+import { berlinTime, buildEventIcs, editEventIcs, eventDays, parseIcsEvents, parseMultistatus, removeOccurrenceIcs } from "@/musikschule/kalender";
+import { createCalendarEvent, deleteCalendarEvent, deleteCalendarSource, fetchCalDav, loadCalendarEvents, saveCalendarSource, updateCalendarEvent, writableCalendars } from "@/musikschule/kalender-service";
 
 const db = createPrismaClient(process.env.DATABASE_URL);
 afterAll(async () => { await db.$disconnect(); });
@@ -91,6 +91,9 @@ describe("Musikschule: Kalender lesen", () => {
 /** Nachgebildeter iCloud-Kalenderdienst mit Weiterleitung auf einen Partition-Server. */
 function fakeICloud(options: { password?: string } = {}) {
   const calls: Array<{ method: string; url: string; auth: string | null }> = [];
+  const MS = "https://p01-caldav.icloud.com/1234/calendars/ms/";
+  const files = new Map<string, { text: string; etag: string }>([[`${MS}klavier-1.ics`, { text: ICS, etag: '"v1"' }]]);
+  let version = 1;
   const xml = (body: string) => new Response(`<?xml version="1.0"?><multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">${body}</multistatus>`, { status: 207 });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -105,14 +108,27 @@ function fakeICloud(options: { password?: string } = {}) {
       `<response><href>/1234/calendars/</href><propstat><prop><resourcetype><collection/></resourcetype></prop></propstat></response>` +
       `<response><href>/1234/calendars/home/</href><propstat><prop><displayname>Privat</displayname><resourcetype><collection/><C:calendar/></resourcetype></prop></propstat></response>` +
       `<response><href>/1234/calendars/ms/</href><propstat><prop><displayname>Musikschule</displayname><resourcetype><collection/><C:calendar/></resourcetype></prop></propstat></response>`);
-    if (url === "https://p01-caldav.icloud.com/1234/calendars/ms/" && init?.method === "REPORT") {
+    if (url === MS && init?.method === "REPORT") {
       expect(String(init.body)).toContain("time-range");
-      return xml(`<response><href>/1234/calendars/ms/klavier-1.ics</href><propstat><prop><C:calendar-data><![CDATA[${ICS}]]></C:calendar-data></prop></propstat></response>`);
+      return xml([...files].map(([href, file]) => `<response><href>${new URL(href).pathname}</href><propstat><prop><getetag>${file.etag}</getetag><C:calendar-data><![CDATA[${file.text}]]></C:calendar-data></prop></propstat></response>`).join(""));
+    }
+    if (url.startsWith(MS) && url.endsWith(".ics")) {
+      const file = files.get(url);
+      const method = init?.method ?? "GET";
+      if (method === "GET") return file ? new Response(file.text, { status: 200, headers: { etag: file.etag } }) : new Response("", { status: 404 });
+      if (headers.get("if-none-match") === "*" && file) return new Response("", { status: 412 });
+      if (headers.get("if-match") && headers.get("if-match") !== file?.etag) return new Response("", { status: 412 });
+      if (method === "DELETE") { files.delete(url); return new Response(null, { status: 204 }); }
+      if (method === "PUT") {
+        expect(headers.get("content-type")).toContain("text/calendar");
+        files.set(url, { text: String(init?.body), etag: `"v${++version}"` });
+        return new Response(null, { status: file ? 204 : 201 });
+      }
     }
     if (url.includes("/calendars/home/")) throw new Error("Privater Kalender darf nicht gelesen werden");
     return new Response("", { status: 404 });
   }) as typeof fetch;
-  return { fetchImpl, calls };
+  return { fetchImpl, calls, files, MS };
 }
 
 describe("Musikschule: iCloud-Kalender", () => {
@@ -152,5 +168,88 @@ describe("Musikschule: iCloud-Kalender", () => {
 
     await deleteCalendarSource(db, TEST_PROGRAMM, quelle.id, ACTOR);
     expect(await db.msCalendarSource.count({ where: { programId: TEST_PROGRAMM } })).toBe(0);
+  });
+});
+
+describe("Musikschule: Kalendertermine schreiben", () => {
+  const woche = { date: "2033-01-11", startTime: "16:00", endTime: "16:45", allDay: false, title: "Klavier Lina", location: "Erfurt-Nord" };
+
+  it("ändert ein einzelnes Vorkommen, die Serie und streicht ein Vorkommen", () => {
+    const vorkommen = "2033-01-25T14:00:00.000Z"; // Dienstag 15:00 Berlin
+    const einzeln = editEventIcs(ICS, { ...woche, date: "2033-01-26", startTime: "18:00", endTime: "18:45" }, { occurrence: vorkommen, scope: "single" }, new Date("2033-01-01T00:00:00Z"));
+    let termine = parseIcsEvents([einzeln], new Date("2033-01-24T00:00:00Z"), new Date("2033-01-31T00:00:00Z"), "x");
+    expect(termine.map((termin) => `${termin.start.toISOString()} ${termin.occurrence}`)).toEqual([`2033-01-26T17:00:00.000Z ${vorkommen}`]);
+    // Dasselbe Vorkommen noch einmal ändern: keine zweite Ausnahme.
+    const nochmal = editEventIcs(einzeln, { ...woche, date: "2033-01-27", startTime: "09:00", endTime: "09:45" }, { occurrence: vorkommen, scope: "single" });
+    expect(nochmal.match(/RECURRENCE-ID/g)).toHaveLength(2);
+    // Bestehende Ausnahme (verlegt am 12.01.) bleibt erhalten; die Serie bekommt 16:00 als neue Uhrzeit.
+    const serie = editEventIcs(ICS, { ...woche, date: "2033-01-04", startTime: "16:00", endTime: "16:30", title: "Klavier Lina neu" }, { occurrence: "2033-01-04T14:00:00.000Z", scope: "series" });
+    termine = parseIcsEvents([serie], new Date("2033-01-03T00:00:00Z"), new Date("2033-01-17T00:00:00Z"), "x").filter((termin) => termin.uid === "klavier-1");
+    expect(termine.map((termin) => `${berlinTime(termin.start)}–${berlinTime(termin.end)} ${termin.title}`)).toEqual(["16:00–16:30 Klavier Lina neu", "17:00–17:45 Klavier Lina (verlegt)"]);
+    // Der gestrichene 18.01. bleibt gestrichen.
+    expect(parseIcsEvents([serie], new Date("2033-01-17T00:00:00Z"), new Date("2033-01-24T00:00:00Z"), "x")).toEqual([]);
+    // Sommerzeit: weiterhin 16:00 Ortszeit.
+    const sommer = parseIcsEvents([serie.replace("COUNT=10", "COUNT=30")], new Date("2033-07-01T00:00:00Z"), new Date("2033-07-08T00:00:00Z"), "x");
+    expect(sommer.map((termin) => berlinTime(termin.start))).toEqual(["16:00"]);
+    expect(() => editEventIcs(ICS, { ...woche, date: "2033-01-05" }, { occurrence: "2033-01-04T14:00:00.000Z", scope: "series" })).toThrow(/Wochentag/);
+    const ohne = removeOccurrenceIcs(einzeln, vorkommen)!;
+    expect(parseIcsEvents([ohne], new Date("2033-01-24T00:00:00Z"), new Date("2033-01-31T00:00:00Z"), "x")).toEqual([]);
+    expect(removeOccurrenceIcs(ICS.replace("RRULE:FREQ=WEEKLY;COUNT=10\n", ""), null)).toBeNull();
+  });
+
+  it("baut neue Termine mit Berliner Zeitzone und prüft Eingaben", () => {
+    const text = buildEventIcs("neu-1", { ...woche, date: "2033-07-04", location: null });
+    expect(text).toContain("DTSTART;TZID=Europe/Berlin:20330704T160000");
+    expect(text).toContain("BEGIN:VTIMEZONE");
+    expect(parseIcsEvents([text], new Date("2033-07-01T00:00:00Z"), new Date("2033-07-08T00:00:00Z"), "x")[0].start.toISOString()).toBe("2033-07-04T14:00:00.000Z");
+    const ganz = buildEventIcs("neu-2", { ...woche, allDay: true, endDate: "2033-01-12" });
+    expect(ganz).toContain("DTEND;VALUE=DATE:20330113");
+    expect(() => buildEventIcs("x", { ...woche, title: " " })).toThrow(/Titel/);
+    expect(() => buildEventIcs("x", { ...woche, endTime: "15:00" })).toThrow(/Ende/);
+  });
+
+  it("legt in iCloud an, ändert und löscht, nur mit bekannten Adressen", async () => {
+    const quelle = await saveCalendarSource(db, TEST_PROGRAMM, { kind: "ICLOUD", name: "iCloud", username: "lehrkraft@example.com", secret: "abcd-efgh-ijkl-mnop", calendarNames: "Musikschule" }, ACTOR);
+    expect(await writableCalendars(db, TEST_PROGRAMM)).toEqual([{ sourceId: quelle.id, source: "iCloud", calendar: "Musikschule" }]);
+    const cloud = fakeICloud();
+    const jetzt = new Date("2033-01-05T10:00:00Z");
+    const von = new Date("2033-01-02T23:00:00Z");
+    const bis = new Date("2033-01-16T00:00:00Z");
+    const laden = async (minuten: number) => (await loadCalendarEvents(db, TEST_PROGRAMM, von, bis, { fetchImpl: cloud.fetchImpl, now: new Date(jetzt.getTime() + minuten * 60_000) })).events;
+
+    const erst = await laden(0);
+    const lina = erst.find((termin) => termin.title === "Klavier Lina")!;
+    expect(lina).toMatchObject({ sourceId: quelle.id, href: `${cloud.MS}klavier-1.ics`, recurring: true, occurrence: "2033-01-04T14:00:00.000Z" });
+
+    await updateCalendarEvent(db, TEST_PROGRAMM, { sourceId: quelle.id, href: lina.href!, occurrence: lina.occurrence, scope: "single", ...woche, date: "2033-01-06", startTime: "10:00", endTime: "10:45" }, ACTOR, { fetchImpl: cloud.fetchImpl });
+    expect(cloud.files.get(lina.href!)!.etag).toBe('"v2"');
+    let termine = await laden(1); // Zwischenspeicher wurde verworfen
+    expect(termine.filter((termin) => termin.uid === "klavier-1").map((termin) => termin.start.toISOString())).toEqual(["2033-01-06T09:00:00.000Z", "2033-01-12T16:00:00.000Z"]);
+
+    await createCalendarEvent(db, TEST_PROGRAMM, { sourceId: quelle.id, calendar: "musikschule", ...woche, title: "Vorspiel", date: "2033-01-14", location: null }, ACTOR, { fetchImpl: cloud.fetchImpl });
+    termine = await laden(2);
+    const vorspiel = termine.find((termin) => termin.title === "Vorspiel")!;
+    expect(berlinTime(vorspiel.start)).toBe("16:00");
+
+    // Veralteter Stand: iCloud lehnt ab (ETag passt nicht mehr).
+    cloud.files.set(vorspiel.href!, { ...cloud.files.get(vorspiel.href!)!, etag: '"anders"' });
+    const stale = cloud.fetchImpl;
+    const veraltet = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "PUT") return new Response("", { status: 412 });
+      return stale(input, init);
+    }) as typeof fetch;
+    await expect(updateCalendarEvent(db, TEST_PROGRAMM, { sourceId: quelle.id, href: vorspiel.href!, occurrence: null, scope: "single", ...woche }, ACTOR, { fetchImpl: veraltet })).rejects.toThrow(/inzwischen/);
+
+    await deleteCalendarEvent(db, TEST_PROGRAMM, { sourceId: quelle.id, href: vorspiel.href!, occurrence: null, scope: "single" }, ACTOR, { fetchImpl: cloud.fetchImpl });
+    expect(cloud.files.has(vorspiel.href!)).toBe(false);
+    await deleteCalendarEvent(db, TEST_PROGRAMM, { sourceId: quelle.id, href: lina.href!, occurrence: "2033-01-04T14:00:00.000Z", scope: "single" }, ACTOR, { fetchImpl: cloud.fetchImpl });
+    termine = await laden(3); // das gestrichene Vorkommen war auf den 06.01. verlegt
+    expect(termine.filter((termin) => termin.uid === "klavier-1").map((termin) => termin.start.toISOString())).toEqual(["2033-01-12T16:00:00.000Z"]);
+
+    // Fremde Adressen werden nie mit den Zugangsdaten aufgerufen.
+    const vorher = cloud.calls.length;
+    await expect(deleteCalendarEvent(db, TEST_PROGRAMM, { sourceId: quelle.id, href: "https://boese.example.com/x.ics", occurrence: null, scope: "series" }, ACTOR, { fetchImpl: cloud.fetchImpl })).rejects.toThrow(/nicht gefunden/);
+    expect(cloud.calls.length).toBe(vorher);
+    await deleteCalendarSource(db, TEST_PROGRAMM, quelle.id, ACTOR);
   });
 });

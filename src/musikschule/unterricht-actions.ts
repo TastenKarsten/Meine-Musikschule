@@ -3,8 +3,8 @@
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { actor, checked, optional, run, safeReturn, text } from "@/musikschule/form-helpers";
-import { parseEuroToCents } from "@/musikschule/unterricht";
-import { addSlot, createContract, createHoliday, createTariff, deleteHoliday, importHolidaysThueringen, endContract, endSlot, recordException, removeException, updateContract, updateTariff, type TariffInput } from "@/musikschule/unterricht-service";
+import { parseEuroToCents, weekdayOf } from "@/musikschule/unterricht";
+import { addSlot, createContract, createHoliday, createTariff, deleteHoliday, importHolidaysThueringen, endContract, endSlot, moveLesson, moveSlot, recordException, removeException, updateContract, updateTariff, type TariffInput } from "@/musikschule/unterricht-service";
 
 function int(formData: FormData, key: string, fallback?: number) {
   const value = text(formData, key);
@@ -140,4 +140,30 @@ export async function recordExceptionAction(formData: FormData) {
 export async function removeExceptionAction(formData: FormData) {
   const returnTo = safeReturn(formData, "/unterricht");
   await run(returnTo, "Termin findet wieder regulär statt.", async () => removeException(getDb(), text(formData, "contractId"), text(formData, "date"), await actor("MANAGE_PEOPLE")));
+}
+
+// ---------------------------------------------------------------- Wochenkalender
+
+/** Stunde im Wochenkalender verschieben: nur diesen Termin oder ab dann jede Woche. */
+export async function moveLessonAction(formData: FormData) {
+  const returnTo = safeReturn(formData, "/unterricht");
+  const series = text(formData, "scope") === "series";
+  await run(returnTo, series ? "Fester Termin ab dieser Woche verschoben." : "Stunde verschoben.", async () => {
+    const username = await actor("MANAGE_PEOPLE");
+    const input = { contractId: text(formData, "contractId"), slotId: text(formData, "slotId"), originalDate: text(formData, "originalDate"), newDate: text(formData, "newDate"), newStartTime: text(formData, "newStartTime") };
+    if (series) return moveSlot(getDb(), { slotId: input.slotId, fromDate: input.originalDate, newDate: input.newDate, newStartTime: input.newStartTime }, username);
+    return moveLesson(getDb(), input, username);
+  });
+}
+
+/** Neuer fester Wochentermin für einen bestehenden Vertrag, ab dem angeklickten Tag. */
+export async function addSlotOnDayAction(formData: FormData) {
+  const returnTo = safeReturn(formData, "/unterricht");
+  const date = text(formData, "date");
+  await run(returnTo, "Unterricht eingetragen, ab jetzt jede Woche.", async () => addSlot(getDb(), text(formData, "contractId"), {
+    weekday: weekdayOf(date),
+    startTime: text(formData, "startTime"),
+    durationMinutes: int(formData, "durationMinutes", 45),
+    validFrom: date,
+  }, false, await actor("MANAGE_PEOPLE")));
 }

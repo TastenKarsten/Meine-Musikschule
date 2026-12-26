@@ -1,4 +1,5 @@
 // Musikschule Phase 3: Unterricht – Wochenplan, Verträge, Tarife, Ferien.
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarDays, CalendarOff, CalendarSync, ChevronLeft, ChevronRight, FileSignature, GraduationCap, Plus, RefreshCw, Tags } from "lucide-react";
@@ -15,12 +16,13 @@ import { loadSchedule } from "@/musikschule/unterricht-service";
 import { FERIEN_JAHRE } from "@/musikschule/ferien-thueringen";
 import { berlinTime, eventDays, type CalendarEvent } from "@/musikschule/kalender";
 import { deleteCalendarSourceAction, refreshCalendarsAction, saveCalendarSourceAction } from "@/musikschule/kalender-actions";
-import { loadCalendarEvents } from "@/musikschule/kalender-service";
+import { loadCalendarEvents, writableCalendars } from "@/musikschule/kalender-service";
+import { WochenKalender, type WkDay, type WkEvent, type WkLesson } from "@/musikschule/components/wochen-kalender";
 
 export const metadata = { title: "Unterricht" };
 
 type Bereich = "woche" | "vertraege" | "tarife" | "ferien" | "kalender";
-type Query = { bereich?: string; woche?: string; vertrag?: string; schueler?: string; tarif?: string; termin?: string; success?: string; error?: string };
+type Query = { bereich?: string; ansicht?: string; woche?: string; vertrag?: string; schueler?: string; tarif?: string; termin?: string; success?: string; error?: string };
 
 const label = <T extends Record<string, string>>(map: T, key: string) => (map as Record<string, string>)[key] ?? key;
 
@@ -54,7 +56,7 @@ export default async function UnterrichtPage({ searchParams }: { searchParams: P
     <FlashMessage success={query.success} error={query.error} />
     <nav className="ms-tabs" aria-label="Bereiche des Unterrichts">{tabs.filter((tab) => tab.visible).map((tab) => <Link key={tab.key} className={tab.key === bereich ? "button small primary" : "button small secondary"} href={`/unterricht?bereich=${tab.key}`}><tab.icon size={15} />{tab.label}</Link>)}</nav>
     <div className="top-gap">
-      {bereich === "woche" ? await Woche({ programId: program.id, week: query.woche, open: query.termin, canManage: can.people }) : null}
+      {bereich === "woche" ? await Woche({ programId: program.id, week: query.woche, open: query.termin, canManage: can.people, list: query.ansicht === "liste" }) : null}
       {bereich === "vertraege" ? await Vertraege({ programId: program.id, selected: query.vertrag, preselect: query.schueler, canManage: can.people, seePrices: can.seeTariffs }) : null}
       {bereich === "tarife" ? await Tarife({ programId: program.id, editId: query.tarif, canManage: can.tariffs }) : null}
       {bereich === "ferien" ? await Ferien({ programId: program.id, canManage: can.holidays }) : null}
@@ -74,7 +76,7 @@ const STATUS_TEXT: Record<Lesson["status"], string> = {
   MOVED_HERE: "Nachholtermin",
 };
 
-async function Woche({ programId, week, open, canManage }: { programId: string; week?: string; open?: string; canManage: boolean }) {
+async function Woche({ programId, week, open, canManage, list }: { programId: string; week?: string; open?: string; canManage: boolean; list: boolean }) {
   const today = dayKey(new Date());
   const monday = mondayOf(week && isDayKey(week) ? week : today);
   const sunday = addDays(monday, 6);
@@ -91,20 +93,78 @@ async function Woche({ programId, week, open, canManage }: { programId: string; 
   const held = lessons.filter((lesson) => lesson.status === "PLANNED" || lesson.status === "MOVED_HERE");
   const minutes = held.reduce((sum, lesson) => sum + lesson.durationMinutes, 0);
   const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
-  const self = `/unterricht?woche=${monday}`;
-
-  return <section className="work-panel">
+  const self = `/unterricht?woche=${monday}${list ? "&ansicht=liste" : ""}`;
+  const viewQuery = list ? "&ansicht=liste" : "";
+  const viewToggle = <div className="ms-view-toggle" role="group" aria-label="Ansicht">
+    <Link className={list ? "button small secondary" : "button small primary"} href={`/unterricht?woche=${monday}`} aria-current={!list}>Kalender</Link>
+    <Link className={list ? "button small primary" : "button small secondary"} href={`/unterricht?woche=${monday}&ansicht=liste`} aria-current={list}>Liste</Link>
+  </div>;
+  const problemBanner = calendar.problems.length ? <div className="ms-calendar-problem"><span>{calendar.problems.map((problem) => `${problem.name}: ${problem.message}`).join(" ")} Angezeigt werden die zuletzt geladenen Termine.</span>
+    <form action={refreshCalendarsAction}><input type="hidden" name="returnTo" value={self} /><SubmitButton className="button small secondary"><RefreshCw size={14} />Erneut versuchen</SubmitButton></form></div> : null;
+  const heading = <>
     <div className="panel-heading ms-week-heading">
       <div><CalendarDays size={18} /><h2>Woche vom {shortDate(monday, false)}</h2></div>
       <div className="ms-week-nav">
-        <Link className="button small secondary" href={`/unterricht?woche=${addDays(monday, -7)}`} aria-label="Vorherige Woche"><ChevronLeft size={15} /></Link>
-        <Link className="button small secondary" href="/unterricht">Heute</Link>
-        <Link className="button small secondary" href={`/unterricht?woche=${addDays(monday, 7)}`} aria-label="Nächste Woche"><ChevronRight size={15} /></Link>
+        {viewToggle}
+        <Link className="button small secondary" href={`/unterricht?woche=${addDays(monday, -7)}${viewQuery}`} aria-label="Vorherige Woche"><ChevronLeft size={15} /></Link>
+        <Link className="button small secondary" href={`/unterricht?${list ? "ansicht=liste" : ""}`}>Heute</Link>
+        <Link className="button small secondary" href={`/unterricht?woche=${addDays(monday, 7)}${viewQuery}`} aria-label="Nächste Woche"><ChevronRight size={15} /></Link>
       </div>
     </div>
     <p className="ms-muted">{held.length} {held.length === 1 ? "Stunde" : "Stunden"}, {Math.floor(minutes / 60)} h {minutes % 60} min Unterricht{calendar.sources ? ` · ${calendar.events.length} ${calendar.events.length === 1 ? "Kalendertermin" : "Kalendertermine"}` : ""}</p>
-    {calendar.problems.length ? <div className="ms-calendar-problem"><span>{calendar.problems.map((problem) => `${problem.name}: ${problem.message}`).join(" ")} Angezeigt werden die zuletzt geladenen Termine.</span>
-      <form action={refreshCalendarsAction}><input type="hidden" name="returnTo" value={self} /><SubmitButton className="button small secondary"><RefreshCw size={14} />Erneut versuchen</SubmitButton></form></div> : null}
+    {problemBanner}
+  </>;
+
+  if (!list) {
+    const [contracts, calendars] = await Promise.all([
+      canManage ? db.msContract.findMany({ where: { programId, status: "ACTIVE" }, include: { student: true, tariff: true }, orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }] }) : [],
+      canManage ? writableCalendars(db, programId) : [],
+    ]);
+    const minutesOfTime = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+    const berlinDay = (date: Date) => dayKey(date);
+    const lessonItems: WkLesson[] = lessons.map((lesson, index) => ({
+      kind: "lesson", id: `l${index}-${lesson.contractId}-${lesson.originalDate}-${lesson.status}`, day: lesson.date,
+      start: minutesOfTime(lesson.startTime), end: minutesOfTime(lesson.endTime), title: lesson.studentName,
+      detail: [lesson.subjectName, lesson.locationName].filter(Boolean).join(" · ") || null,
+      status: lesson.status,
+      statusText: [STATUS_TEXT[lesson.status], lesson.holidayName ? `(${lesson.holidayName})` : "", lesson.status === "MOVED_HERE" ? `vom ${shortDate(lesson.originalDate)}` : "", lesson.makeUpRequired ? "wird nachgeholt" : ""].filter(Boolean).join(" "),
+      contractId: lesson.contractId, slotId: lesson.slotId, originalDate: lesson.originalDate, studentPersonId: lesson.studentPersonId,
+    }));
+    const timed: WkEvent[] = [];
+    const allDay: WkEvent[] = [];
+    calendar.events.forEach((event, index) => {
+      const covered = eventDays(event);
+      const first = covered[0];
+      const last = covered[covered.length - 1];
+      const base = {
+        kind: "event" as const, allDay: event.allDay, title: event.title, location: event.location, source: event.source,
+        sourceId: event.sourceId, href: event.href, occurrence: event.occurrence, recurring: event.recurring,
+        date: first, lastDate: last, startTime: event.allDay ? "00:00" : berlinTime(event.start), endTime: event.allDay ? "00:00" : berlinTime(event.end),
+      };
+      for (const day of covered) {
+        if (!days.includes(day)) continue;
+        const id = `e${index}-${day}`;
+        if (event.allDay) { allDay.push({ ...base, id, day, start: 0, end: 24 * 60 }); continue; }
+        const start = berlinDay(event.start) === day ? minutesOfTime(berlinTime(event.start)) : 0;
+        const end = berlinDay(event.end) === day ? minutesOfTime(berlinTime(event.end)) : 24 * 60;
+        timed.push({ ...base, id, day, start, end: Math.max(end, start + 15) });
+      }
+    });
+    const items = [...lessonItems, ...timed];
+    const fromHour = Math.min(8, ...items.map((item) => Math.floor(item.start / 60)));
+    const toHour = Math.max(20, ...items.map((item) => Math.ceil(item.end / 60)));
+    const wkDays: WkDay[] = days.map((day, index) => ({ key: day, weekday: WEEKDAYS[index].slice(0, 2), label: shortDate(day, false).slice(0, 6), today: day === today, holidays: holidayOf(day) }));
+    return <section className="work-panel">
+      {heading}
+      {/* Nach jedem Speichern neu aufbauen, damit Dialoge geschlossen sind. */}
+      <WochenKalender key={randomUUID()} days={wkDays} items={items} allDay={allDay} fromHour={fromHour} toHour={Math.min(24, toHour)} returnTo={self} canManage={canManage}
+        contracts={contracts.map((contract) => ({ id: contract.id, label: `${contract.student.lastName}, ${contract.student.firstName} · ${contract.tariff.name}`, duration: contract.tariff.durationMinutes }))}
+        calendars={calendars.map((entry) => ({ value: `${entry.sourceId}|${entry.calendar}`, label: calendars.length > 1 && entry.source !== entry.calendar ? `${entry.calendar} (${entry.source})` : entry.calendar }))} />
+    </section>;
+  }
+
+  return <section className="work-panel">
+    {heading}
     {days.map((day) => {
       const ofDay = lessons.filter((lesson) => lesson.date === day);
       const dayEvents = eventsByDay.get(day) ?? [];

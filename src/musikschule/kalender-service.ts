@@ -3,7 +3,7 @@
 // (kein öffentlicher Link). Daten gehen nur zwischen diesem Mac und dem Kalenderdienst hin und her.
 import { randomUUID } from "node:crypto";
 import type { createPrismaClient } from "@/lib/db";
-import { calendarQueryBody, parseIcsEvents, parseMultistatus, sameCalendarName, splitCalendarNames, type CalendarEvent } from "@/musikschule/kalender";
+import { buildEventIcs, calendarQueryBody, editEventIcs, parseIcsEvents, parseMultistatus, removeOccurrenceIcs, sameCalendarName, splitCalendarNames, type CalendarEvent, type CalendarItem, type EventChange } from "@/musikschule/kalender";
 
 type DatabaseClient = ReturnType<typeof createPrismaClient>;
 type Fetch = typeof fetch;
@@ -109,10 +109,16 @@ const PROPFIND_PRINCIPAL = `<?xml version="1.0" encoding="UTF-8"?><D:propfind xm
 const PROPFIND_HOME = `<?xml version="1.0" encoding="UTF-8"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-home-set/></D:prop></D:propfind>`;
 const PROPFIND_CALENDARS = `<?xml version="1.0" encoding="UTF-8"?><D:propfind xmlns:D="DAV:"><D:prop><D:displayname/><D:resourcetype/></D:prop></D:propfind>`;
 
-/** Findet die gewünschten Kalender per Name und liefert deren iCalendar-Daten im Zeitraum. */
-export async function fetchCalDav(fetchImpl: Fetch, source: { serverUrl: string; username: string; secret: string; calendarNames: string }, from: Date, to: Date) {
-  const auth = `Basic ${Buffer.from(`${source.username}:${source.secret}`).toString("base64")}`;
-  const root = await dav(fetchImpl, source.serverUrl, auth, "PROPFIND", "0", PROPFIND_PRINCIPAL);
+type CalDavAccount = { serverUrl: string; username: string; secret: string; calendarNames: string };
+
+function basicAuth(account: CalDavAccount) {
+  return `Basic ${Buffer.from(`${account.username}:${account.secret}`).toString("base64")}`;
+}
+
+/** Findet die gewünschten Kalender des Kontos per Name. */
+async function findCalendars(fetchImpl: Fetch, account: CalDavAccount) {
+  const auth = basicAuth(account);
+  const root = await dav(fetchImpl, account.serverUrl, auth, "PROPFIND", "0", PROPFIND_PRINCIPAL);
   const principalHref = root.entries.find((entry) => entry.principal)?.principal;
   if (!principalHref) throw new Error("Das iCloud-Konto wurde nicht gefunden.");
   const principalUrl = new URL(principalHref, root.url).toString();
@@ -122,18 +128,29 @@ export async function fetchCalDav(fetchImpl: Fetch, source: { serverUrl: string;
   const homeUrl = new URL(homeHref, principal.url).toString();
   const home = await dav(fetchImpl, homeUrl, auth, "PROPFIND", "1", PROPFIND_CALENDARS);
   const calendars = home.entries.filter((entry) => entry.isCalendar && entry.href);
-  const wanted = splitCalendarNames(source.calendarNames);
+  const wanted = splitCalendarNames(account.calendarNames);
   const missing = wanted.filter((name) => !calendars.some((calendar) => calendar.displayName && sameCalendarName(calendar.displayName, name)));
   if (missing.length) {
     const available = calendars.map((calendar) => calendar.displayName).filter(Boolean).join(", ");
     throw new Error(`Kalender „${missing.join("“, „")}“ nicht gefunden. Vorhanden: ${available || "keine"}.`);
   }
-  const texts: string[] = [];
-  for (const calendar of calendars.filter((entry) => wanted.some((name) => sameCalendarName(entry.displayName ?? "", name)))) {
-    const report = await dav(fetchImpl, new URL(calendar.href!, home.url).toString(), auth, "REPORT", "1", calendarQueryBody(from, to));
-    for (const entry of report.entries) if (entry.calendarData) texts.push(entry.calendarData);
+  return calendars
+    .filter((entry) => wanted.some((name) => sameCalendarName(entry.displayName ?? "", name)))
+    .map((entry) => ({ name: entry.displayName ?? "", url: new URL(entry.href!, home.url).toString() }));
+}
+
+/** Liefert die Termine der gewünschten Kalender im Zeitraum, mit Adresse und Versionskennung (ETag) je Termin. */
+export async function fetchCalDav(fetchImpl: Fetch, account: CalDavAccount, from: Date, to: Date): Promise<CalendarItem[]> {
+  const auth = basicAuth(account);
+  const items: CalendarItem[] = [];
+  for (const calendar of await findCalendars(fetchImpl, account)) {
+    const report = await dav(fetchImpl, calendar.url, auth, "REPORT", "1", calendarQueryBody(from, to));
+    for (const entry of report.entries) {
+      if (!entry.calendarData) continue;
+      items.push({ text: entry.calendarData, href: entry.href ? new URL(entry.href, report.url).toString() : null, etag: entry.etag, calendar: calendar.name });
+    }
   }
-  return texts;
+  return items;
 }
 
 export async function fetchIcs(fetchImpl: Fetch, url: string) {
@@ -141,10 +158,19 @@ export async function fetchIcs(fetchImpl: Fetch, url: string) {
   if (!response.ok) throw new Error(`Der Kalender-Link antwortet mit Fehler ${response.status}.`);
   const text = await response.text();
   if (!text.includes("BEGIN:VCALENDAR")) throw new Error("Unter dem Link liegt kein Kalender (iCal).");
-  return [text];
+  return [{ text }] as CalendarItem[];
 }
 
 // ---------- Termine laden ----------
+
+function cachedItems(source: { cacheJson: string | null }): CalendarItem[] {
+  try {
+    const parsed = source.cacheJson ? JSON.parse(source.cacheJson) as Array<string | CalendarItem> : [];
+    return parsed.map((entry) => typeof entry === "string" ? { text: entry } : entry);
+  } catch {
+    return [];
+  }
+}
 
 function addDaysUtc(date: Date, days: number) {
   return new Date(date.getTime() + days * 86_400_000);
@@ -181,16 +207,92 @@ export async function loadCalendarEvents(db: DatabaseClient, programId: string, 
     const outside = !source.cacheFrom || !source.cacheTo || from < source.cacheFrom || to > source.cacheTo;
     if (options.force || stale || (outside && !source.lastError)) source = await refresh(db, source, fetchImpl, now);
     if (source.lastError) problems.push({ name: source.name, message: source.lastError });
-    let texts: string[] = [];
-    try { texts = source.cacheJson ? JSON.parse(source.cacheJson) as string[] : []; } catch { texts = []; }
+    let texts = cachedItems(source);
     // Liegt die angezeigte Woche außerhalb des gespeicherten Zeitraums, wird sie einzeln abgefragt.
     if (texts.length && source.cacheFrom && source.cacheTo && (from < source.cacheFrom || to > source.cacheTo) && source.kind === "ICLOUD") {
       try {
         texts = await fetchCalDav(fetchImpl, { serverUrl: source.serverUrl, username: source.username ?? "", secret: source.secret ?? "", calendarNames: source.calendarNames }, from, to);
       } catch { /* Fehler wurde oben bereits gemeldet bzw. nur gespeicherte Termine zeigen */ }
     }
-    events.push(...parseIcsEvents(texts, from, to, source.name));
+    events.push(...parseIcsEvents(texts, from, to, source.name, source.kind === "ICLOUD" ? source.id : null));
   }
   events.sort((a, b) => a.start.getTime() - b.start.getTime());
   return { events, problems, sources: sources.length };
+}
+
+// ---------- Termine in iCloud anlegen, ändern, löschen ----------
+
+/** iCloud-Kalender, in die geschrieben werden kann (für die Auswahl beim Anlegen). */
+export async function writableCalendars(db: DatabaseClient, programId: string) {
+  const sources = await db.msCalendarSource.findMany({ where: { programId, active: true, kind: "ICLOUD" }, orderBy: { createdAt: "asc" } });
+  return sources.flatMap((source) => splitCalendarNames(source.calendarNames).map((name) => ({ sourceId: source.id, source: source.name, calendar: name })));
+}
+
+async function iCloudSource(db: DatabaseClient, programId: string, sourceId: string) {
+  const source = await db.msCalendarSource.findUnique({ where: { id: sourceId } });
+  if (!source || source.programId !== programId || !source.active) throw new Error("Kalender nicht gefunden.");
+  if (source.kind !== "ICLOUD") throw new Error("Termine aus einem Kalender-Link lassen sich nur ansehen. Zum Bearbeiten den Kalender über iCloud verbinden.");
+  const account: CalDavAccount = { serverUrl: source.serverUrl, username: source.username ?? "", secret: source.secret ?? "", calendarNames: source.calendarNames };
+  return { source, account, auth: basicAuth(account) };
+}
+
+async function write(fetchImpl: Fetch, url: string, auth: string, method: "GET" | "PUT" | "DELETE", options: { body?: string; etag?: string | null; create?: boolean } = {}) {
+  const headers: Record<string, string> = { Authorization: auth };
+  if (options.body !== undefined) headers["Content-Type"] = "text/calendar; charset=utf-8";
+  if (options.create) headers["If-None-Match"] = "*";
+  else if (options.etag) headers["If-Match"] = options.etag;
+  const { response } = await request(fetchImpl, url, method, headers, options.body);
+  if (response.status === 401 || response.status === 403) throw new Error("iCloud hat die Änderung abgelehnt. Apple-ID und app-spezifisches Passwort prüfen.");
+  if (response.status === 412) throw new Error("Der Termin wurde inzwischen in iCloud geändert. Bitte den Kalender aktualisieren und noch einmal versuchen.");
+  if (response.status === 404 && method !== "PUT") throw new Error("Den Termin gibt es in iCloud nicht mehr.");
+  if (!response.ok) throw new Error(`iCloud antwortet mit Fehler ${response.status}.`);
+  return { text: method === "GET" ? await response.text() : "", etag: response.headers.get("etag") };
+}
+
+async function afterWrite(db: DatabaseClient, programId: string, sourceId: string, actor: string, summary: string) {
+  // Zwischenspeicher verwerfen, damit der Wochenplan den neuen Stand gleich abruft.
+  await db.msCalendarSource.update({ where: { id: sourceId }, data: { fetchedAt: null } });
+  await audit(db, programId, actor, "UPDATE", sourceId, summary);
+}
+
+/** Nur Adressen, die beim letzten Abruf zu diesem Kalender gehörten, werden mit den Zugangsdaten aufgerufen. */
+function knownHref(source: { cacheJson: string | null }, href: string) {
+  const item = cachedItems(source).find((entry) => entry.href === href);
+  if (!item) throw new Error("Termin nicht gefunden. Bitte den Kalender aktualisieren.");
+  return item;
+}
+
+type WriteOptions = { fetchImpl?: Fetch; now?: Date };
+
+export async function createCalendarEvent(db: DatabaseClient, programId: string, input: { sourceId: string; calendar: string } & EventChange, actor: string, options: WriteOptions = {}) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const { source, account, auth } = await iCloudSource(db, programId, input.sourceId);
+  const calendars = await findCalendars(fetchImpl, account);
+  const calendar = calendars.find((entry) => sameCalendarName(entry.name, input.calendar));
+  if (!calendar) throw new Error(`Kalender „${input.calendar}“ nicht gefunden.`);
+  const uid = randomUUID().toUpperCase();
+  const body = buildEventIcs(uid, input, options.now);
+  await write(fetchImpl, new URL(`${uid}.ics`, calendar.url.endsWith("/") ? calendar.url : `${calendar.url}/`).toString(), auth, "PUT", { body, create: true });
+  await afterWrite(db, programId, source.id, actor, `Kalendertermin in „${calendar.name}“ angelegt`);
+}
+
+export async function updateCalendarEvent(db: DatabaseClient, programId: string, input: { sourceId: string; href: string; occurrence: string | null; scope: "single" | "series" } & EventChange, actor: string, options: WriteOptions = {}) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const { source, auth } = await iCloudSource(db, programId, input.sourceId);
+  knownHref(source, input.href);
+  const current = await write(fetchImpl, input.href, auth, "GET");
+  const body = editEventIcs(current.text, input, { occurrence: input.occurrence, scope: input.scope }, options.now);
+  await write(fetchImpl, input.href, auth, "PUT", { body, etag: current.etag });
+  await afterWrite(db, programId, source.id, actor, input.occurrence && input.scope === "single" ? "Kalendertermin (ein Vorkommen) geändert" : "Kalendertermin geändert");
+}
+
+export async function deleteCalendarEvent(db: DatabaseClient, programId: string, input: { sourceId: string; href: string; occurrence: string | null; scope: "single" | "series" }, actor: string, options: WriteOptions = {}) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const { source, auth } = await iCloudSource(db, programId, input.sourceId);
+  knownHref(source, input.href);
+  const current = await write(fetchImpl, input.href, auth, "GET");
+  const remaining = input.scope === "single" ? removeOccurrenceIcs(current.text, input.occurrence, options.now) : null;
+  if (remaining) await write(fetchImpl, input.href, auth, "PUT", { body: remaining, etag: current.etag });
+  else await write(fetchImpl, input.href, auth, "DELETE", { etag: current.etag });
+  await afterWrite(db, programId, source.id, actor, remaining ? "Kalendertermin (ein Vorkommen) gelöscht" : "Kalendertermin gelöscht");
 }
