@@ -27,3 +27,4 @@ app-runtime/
 *.tsbuildinfo
 *.log
 .DS_Store
+data/recovery-snapshots/
