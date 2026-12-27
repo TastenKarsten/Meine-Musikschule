@@ -154,3 +154,11 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/(director)/unterricht/page.tsx`, `src/musikschule/components/wochen-kalender.tsx`: Verbinden ohne Passwort, neutrale Texte statt „iCloud“
 - Keine Änderung an der Datenbank
 - `tests/musikschule-kalender-mac.test.ts` (neu, erfundene Daten, nachgebildetes Hilfsprogramm)
+
+## Käufe & Verkäufe, E-Rechnungen importieren
+
+- Neue Tabelle `MsSale` (Migration `20261227190000_musikschule_verkaeufe`) für Verkäufe: Waren (z. B. Notenhefte, Zubehör) und gebrauchte Instrumente aus der Musikschule. Bestehende Tabellen bleiben unverändert; `Program` bekommt nur die Rückverknüpfung `msSales` (keine Spalte in der Datenbank).
+- Steuer, neuer Reiter „Käufe & Verkäufe“: Verkäufe erfassen und bearbeiten; Käufe sind die vorhandenen Ausgaben der Kategorien Waren, Noten, Unterrichtsmaterial und Instrumente (keine doppelte Zählung).
+- EÜR und WISO-Export: Verkäufe zählen als Betriebseinnahmen, neue Datei `verkaeufe-JAHR.csv`. Warenverkauf zählt zur Kleinunternehmergrenze, der Verkauf gebrauchter Instrumente aus dem Betrieb nicht (§ 19 Abs. 2 UStG).
+- `src/musikschule/e-rechnung.ts`: liest XRechnung (UBL und CII), ZUGFeRD 1 und 2 / Factur-X (PDF mit eingebetteter XML) und gespeicherte E-Mails (.eml, z. B. aus Apple Mail gezogen). Je Rechnung entsteht ein Kauf mit der Originaldatei als Beleg; doppelte Rechnungen werden erkannt. Ohne neue Bibliothek.
+- Beleg-Anzeige: XML-Belege werden als reiner Text ausgeliefert.

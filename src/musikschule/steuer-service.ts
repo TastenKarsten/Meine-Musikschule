@@ -4,7 +4,8 @@ import { createHash, randomUUID } from "node:crypto";
 import JSZip from "jszip";
 import type { createPrismaClient } from "@/lib/db";
 import { TAX_NOTES } from "@/musikschule/abrechnung";
-import { EXPENSE_CATEGORIES, KM_RATE_CENTS, MAX_RECEIPT_BYTES, RECEIPT_TYPES, centsToCsv, csvRow, splitByTaxRule, tripCostCents } from "@/musikschule/steuer";
+import { EXPENSE_CATEGORIES, KM_RATE_CENTS, MAX_RECEIPT_BYTES, RECEIPT_TYPES, SALE_KINDS, centsToCsv, csvRow, splitByTaxRule, tripCostCents } from "@/musikschule/steuer";
+import { extractMailAttachments, readEInvoice, type EInvoice } from "@/musikschule/e-rechnung";
 import { loadSchedule } from "@/musikschule/unterricht-service";
 import { dayKey } from "@/musikschule/unterricht";
 
@@ -32,8 +33,8 @@ export type ExpenseInput = { date: Date | null; amountCents: number | null; cate
 export type ReceiptInput = { fileName: string; mimeType: string; data: Buffer };
 
 function receiptData(receipt: ReceiptInput) {
-  const mimeType = receipt.mimeType === "image/jpg" ? "image/jpeg" : receipt.mimeType;
-  if (!RECEIPT_TYPES[mimeType]) throw new Error("Beleg als Foto (JPG, PNG, HEIC) oder PDF hochladen.");
+  const mimeType = receipt.mimeType === "image/jpg" ? "image/jpeg" : receipt.mimeType === "text/xml" ? "application/xml" : receipt.mimeType;
+  if (!RECEIPT_TYPES[mimeType]) throw new Error("Beleg als Foto (JPG, PNG, HEIC), PDF oder E-Rechnung (XML) hochladen.");
   if (!receipt.data.length) throw new Error("Die Belegdatei ist leer.");
   if (receipt.data.length > MAX_RECEIPT_BYTES) throw new Error("Der Beleg ist größer als 10 MB.");
   const fileName = receipt.fileName.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 120) || `beleg${RECEIPT_TYPES[mimeType]}`;
@@ -75,6 +76,97 @@ export async function deleteExpense(db: DatabaseClient, programId: string, id: s
     if (!existing || existing.programId !== programId) throw new Error("Ausgabe nicht gefunden.");
     await tx.msExpense.delete({ where: { id } });
     await audit(tx, programId, actor, "DELETE", "MsExpense", id, "Ausgabe gelöscht");
+  });
+}
+
+// ---------- E-Rechnungen ----------
+
+export type EInvoiceImportResult = { fileName: string; ok: true; invoice: EInvoice; expenseId: string } | { fileName: string; ok: false; error: string };
+
+function eInvoiceMarker(invoice: EInvoice) {
+  return `E-Rechnung Nr. ${invoice.number ?? "ohne Nummer"}`;
+}
+
+/**
+ * Liest E-Rechnungen (XRechnung, ZUGFeRD) aus hochgeladenen Dateien oder gespeicherten E-Mails (.eml)
+ * und legt je Rechnung einen Kauf mit der Originaldatei als Beleg an. Doppelte Rechnungen werden übersprungen.
+ */
+export async function importEInvoices(db: DatabaseClient, programId: string, files: ReceiptInput[], category: string, actor: string): Promise<EInvoiceImportResult[]> {
+  if (!Object.prototype.hasOwnProperty.call(EXPENSE_CATEGORIES, category)) throw new Error("Gültige Kategorie wählen.");
+  if (!files.length) throw new Error("E-Rechnung oder E-Mail auswählen.");
+  const candidates: ReceiptInput[] = [];
+  const results: EInvoiceImportResult[] = [];
+  for (const file of files) {
+    if (file.fileName.toLowerCase().endsWith(".eml") || file.mimeType === "message/rfc822") {
+      const attachments = extractMailAttachments(file.data);
+      if (!attachments.length) results.push({ fileName: file.fileName, ok: false, error: "In der E-Mail ist keine PDF- oder XML-Rechnung angehängt." });
+      candidates.push(...attachments);
+    } else {
+      const isPdf = file.data.subarray(0, 5).toString("latin1") === "%PDF-";
+      candidates.push({ ...file, mimeType: isPdf ? "application/pdf" : "application/xml" });
+    }
+  }
+  // Bei ZUGFeRD hängen oft PDF und XML derselben Rechnung an. Die PDF ist der lesbarere Beleg.
+  candidates.sort((a, b) => (a.mimeType === "application/pdf" ? 0 : 1) - (b.mimeType === "application/pdf" ? 0 : 1));
+  const seen = new Set<string>();
+  for (const file of candidates) {
+    let invoice: EInvoice;
+    try { invoice = readEInvoice(file.data); } catch (error) {
+      results.push({ fileName: file.fileName, ok: false, error: error instanceof Error ? error.message : "Datei nicht lesbar." });
+      continue;
+    }
+    const marker = eInvoiceMarker(invoice);
+    const key = `${invoice.sellerName}|${marker}|${invoice.payableCents}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const duplicate = await db.msExpense.findFirst({ where: { programId, vendor: invoice.sellerName, amountCents: invoice.payableCents, notes: { startsWith: marker } } });
+    if (duplicate) {
+      results.push({ fileName: file.fileName, ok: false, error: `Rechnung ${invoice.number ?? ""} von ${invoice.sellerName ?? "unbekannt"} ist schon erfasst.` });
+      continue;
+    }
+    const description = invoice.items.length ? invoice.items.slice(0, 3).join(", ") + (invoice.items.length > 3 ? ` und ${invoice.items.length - 3} weitere` : "") : `Rechnung ${invoice.number ?? ""}`.trim();
+    const expense = await saveExpense(db, programId, {
+      date: invoice.issueDate ? new Date(`${invoice.issueDate}T12:00:00`) : new Date(),
+      amountCents: invoice.payableCents, category, description: description.slice(0, 200), vendor: invoice.sellerName, paymentMethod: "TRANSFER",
+      notes: `${marker} (${invoice.format === "CII" ? "ZUGFeRD/XRechnung CII" : "XRechnung UBL"}), Datum ist das Rechnungsdatum`,
+    }, file, actor);
+    results.push({ fileName: file.fileName, ok: true, invoice, expenseId: expense.id });
+  }
+  return results;
+}
+
+// ---------- Verkäufe ----------
+
+export type SaleInput = { date: Date | null; amountCents: number | null; kind: string; description: string; buyer?: string | null; paymentMethod?: string; notes?: string | null };
+
+export async function saveSale(db: DatabaseClient, programId: string, input: SaleInput, actor: string, id?: string) {
+  const date = validDate(input.date);
+  if (input.amountCents === null || !Number.isInteger(input.amountCents) || input.amountCents <= 0) throw new Error("Betrag größer als 0 € angeben.");
+  if (!Object.prototype.hasOwnProperty.call(SALE_KINDS, input.kind)) throw new Error("Art des Verkaufs wählen.");
+  const description = input.description.trim();
+  if (!description) throw new Error("Angeben, was verkauft wurde, z. B. „Notenheft Klavierschule Band 1“.");
+  const paymentMethod = input.paymentMethod && Object.prototype.hasOwnProperty.call(PAYMENT_KINDS, input.paymentMethod) ? input.paymentMethod : "CASH";
+  const data = { date, amountCents: input.amountCents, kind: input.kind, description, buyer: clean(input.buyer), paymentMethod, notes: clean(input.notes) };
+  return db.$transaction(async (tx) => {
+    if (id) {
+      const existing = await tx.msSale.findUnique({ where: { id } });
+      if (!existing || existing.programId !== programId) throw new Error("Verkauf nicht gefunden.");
+      const updated = await tx.msSale.update({ where: { id }, data });
+      await audit(tx, programId, actor, "UPDATE", "MsSale", id, "Verkauf geändert");
+      return updated;
+    }
+    const created = await tx.msSale.create({ data: { id: randomUUID(), programId, createdBy: actor, ...data } });
+    await audit(tx, programId, actor, "CREATE", "MsSale", created.id, "Verkauf erfasst");
+    return created;
+  });
+}
+
+export async function deleteSale(db: DatabaseClient, programId: string, id: string, actor: string) {
+  return db.$transaction(async (tx) => {
+    const existing = await tx.msSale.findUnique({ where: { id } });
+    if (!existing || existing.programId !== programId) throw new Error("Verkauf nicht gefunden.");
+    await tx.msSale.delete({ where: { id } });
+    await audit(tx, programId, actor, "DELETE", "MsSale", id, "Verkauf gelöscht");
   });
 }
 
@@ -166,10 +258,11 @@ function yearRange(year: number) {
 /** Einnahmen nach Zahlungseingang (Zuflussprinzip), Ausgaben nach Zahlungsdatum, Fahrten mit 0,30 € je km. */
 export async function yearReport(db: DatabaseClient, programId: string, year: number) {
   const range = yearRange(year);
-  const [payments, expenses, trips] = await Promise.all([
+  const [payments, expenses, trips, sales] = await Promise.all([
     db.msPayment.findMany({ where: { date: range, invoice: { programId } }, include: { invoice: { include: { lines: { select: { totalCents: true, taxRule: true } } } } }, orderBy: { date: "asc" } }),
     db.msExpense.findMany({ where: { programId, date: range }, include: { receipt: { select: { id: true, fileName: true, mimeType: true } } }, orderBy: { date: "asc" } }),
     db.msTrip.findMany({ where: { programId, date: range }, orderBy: { date: "asc" } }),
+    db.msSale.findMany({ where: { programId, date: range }, orderBy: { date: "asc" } }),
   ]);
   const incomeByRule = new Map<string, number>();
   const incomeRows = payments.map((payment) => {
@@ -177,7 +270,12 @@ export async function yearReport(db: DatabaseClient, programId: string, year: nu
     for (const [rule, cents] of split) incomeByRule.set(rule, (incomeByRule.get(rule) ?? 0) + cents);
     return { date: payment.date, number: payment.invoice.number, recipient: payment.invoice.recipientName, amountCents: payment.amountCents, method: payment.method, split };
   });
-  const incomeCents = incomeRows.reduce((sum, row) => sum + row.amountCents, 0);
+  const lessonIncomeCents = incomeRows.reduce((sum, row) => sum + row.amountCents, 0);
+  // Verkäufe: Waren nach § 19 UStG (zählen zur Kleinunternehmergrenze), Anlageverkäufe getrennt (zählen nach § 19 Abs. 2 UStG nicht mit).
+  const goodsSalesCents = sales.filter((sale) => sale.kind === "WARE").reduce((sum, sale) => sum + sale.amountCents, 0);
+  const assetSalesCents = sales.filter((sale) => sale.kind === "ANLAGE").reduce((sum, sale) => sum + sale.amountCents, 0);
+  const salesCents = goodsSalesCents + assetSalesCents;
+  const incomeCents = lessonIncomeCents + salesCents;
   const byCategory = new Map<string, number>();
   for (const expense of expenses) byCategory.set(expense.category, (byCategory.get(expense.category) ?? 0) + expense.amountCents);
   const depreciableCents = byCategory.get("INSTRUMENT_AFA") ?? 0;
@@ -185,12 +283,12 @@ export async function yearReport(db: DatabaseClient, programId: string, year: nu
   const tripKm = Math.round(trips.reduce((sum, trip) => sum + trip.distanceKm, 0) * 10) / 10;
   const tripCents = trips.reduce((sum, trip) => sum + tripCostCents(trip.distanceKm), 0);
   return {
-    year, incomeRows, incomeCents, incomeByRule, expenses, byCategory, depreciableCents, deductibleExpenseCents, trips, tripKm, tripCents,
+    year, incomeRows, lessonIncomeCents, sales, goodsSalesCents, assetSalesCents, salesCents, incomeCents, incomeByRule, expenses, byCategory, depreciableCents, deductibleExpenseCents, trips, tripKm, tripCents,
     // Ohne Abschreibung: Anschaffungen über 800 € netto werden in WISO über das Anlageverzeichnis verteilt.
     resultCents: incomeCents - deductibleExpenseCents - tripCents,
     missingReceipts: expenses.filter((expense) => !expense.receipt).length,
     // Für die Kleinunternehmergrenze zählen Umsätze nach § 4 Nr. 21 UStG nicht mit (§ 19 Abs. 2 UStG).
-    smallBusinessTurnoverCents: incomeByRule.get("SMALL_BUSINESS_19") ?? 0,
+    smallBusinessTurnoverCents: (incomeByRule.get("SMALL_BUSINESS_19") ?? 0) + goodsSalesCents,
   };
 }
 
@@ -206,6 +304,11 @@ export async function buildTaxExport(db: DatabaseClient, programId: string, year
   zip.file(`einnahmen-${year}.csv`, bom + [
     csvRow(["Datum", "Rechnung", "Zahler", "Betrag (EUR)", "davon § 4 Nr. 21 (EUR)", "davon § 19 (EUR)", "Zahlungsart"]),
     ...report.incomeRows.map((row) => csvRow([date(row.date), row.number, row.recipient, centsToCsv(row.amountCents), centsToCsv(row.split.get("EXEMPT_4_21") ?? 0), centsToCsv(row.split.get("SMALL_BUSINESS_19") ?? 0), row.method])),
+  ].join("\r\n"));
+
+  zip.file(`verkaeufe-${year}.csv`, bom + [
+    csvRow(["Datum", "Art", "Was", "Käufer", "Betrag (EUR)", "Zahlungsart", "Notiz"]),
+    ...report.sales.map((sale) => csvRow([date(sale.date), SALE_KINDS[sale.kind as keyof typeof SALE_KINDS] ?? sale.kind, sale.description, sale.buyer, centsToCsv(sale.amountCents), PAYMENT_KINDS[sale.paymentMethod as keyof typeof PAYMENT_KINDS] ?? sale.paymentMethod, sale.notes])),
   ].join("\r\n"));
 
   const receiptNames = new Map<string, string>();
@@ -231,7 +334,9 @@ export async function buildTaxExport(db: DatabaseClient, programId: string, year
   zip.file(`euer-uebersicht-${year}.csv`, bom + [
     csvRow(["Bereich", "Posten", "Betrag (EUR)"]),
     csvRow(["Einnahmen", "Betriebseinnahmen gesamt (Kleinunternehmer, ohne Umsatzsteuer)", centsToCsv(report.incomeCents)]),
-    ...[...report.incomeByRule].map(([rule, cents]) => csvRow(["Einnahmen", `davon ${RULE_LABEL[rule] ?? rule}`, centsToCsv(cents)])),
+    ...[...report.incomeByRule].map(([rule, cents]) => csvRow(["Einnahmen", `davon Unterricht ${RULE_LABEL[rule] ?? rule}`, centsToCsv(cents)])),
+    ...(report.goodsSalesCents ? [csvRow(["Einnahmen", "davon Warenverkauf (Kleinunternehmer § 19 UStG)", centsToCsv(report.goodsSalesCents)])] : []),
+    ...(report.assetSalesCents ? [csvRow(["Einnahmen", "davon Verkauf von Anlagevermögen (gebrauchte Instrumente/Geräte)", centsToCsv(report.assetSalesCents)])] : []),
     ...[...report.byCategory].filter(([category]) => category !== "INSTRUMENT_AFA").map(([category, cents]) => csvRow(["Ausgaben", EXPENSE_CATEGORIES[category as keyof typeof EXPENSE_CATEGORIES] ?? category, centsToCsv(cents)])),
     csvRow(["Ausgaben", `Fahrtkosten mit privatem Pkw (${String(report.tripKm).replace(".", ",")} km × ${centsToCsv(KM_RATE_CENTS)} €)`, centsToCsv(report.tripCents)]),
     csvRow(["Ergebnis", "Überschuss ohne Abschreibungen", centsToCsv(report.resultCents)]),
@@ -246,6 +351,7 @@ export async function buildTaxExport(db: DatabaseClient, programId: string, year
     "- Ausgaben: je Kategorie den passenden Posten in WISO wählen; Einzelaufstellung in ausgaben.csv, Belege im Ordner belege.",
     "- Fahrten mit dem privaten Pkw: als Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Kilometer aus fahrtenbuch.csv).",
     "- Instrumente/Geräte über 800 € netto: nicht sofort abziehbar, in WISO im Anlageverzeichnis mit Abschreibung erfassen.",
+    "- Verkäufe (verkaeufe.csv) sind in den Betriebseinnahmen enthalten. Beim Verkauf eines Instruments aus dem Anlageverzeichnis in WISO den Abgang buchen, damit der Restbuchwert als Ausgabe zählt.",
     "",
     `Hinweise zur Umsatzsteuer: ${TAX_NOTES.EXEMPT_4_21} ${TAX_NOTES.SMALL_BUSINESS_19}`,
     "Für die Kleinunternehmergrenze zählen Umsätze nach § 4 Nr. 21 UStG nicht mit.",
