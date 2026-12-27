@@ -6,6 +6,7 @@ import type { createPrismaClient } from "@/lib/db";
 import { TAX_NOTES } from "@/musikschule/abrechnung";
 import { EXPENSE_CATEGORIES, KM_RATE_CENTS, MAX_RECEIPT_BYTES, RECEIPT_TYPES, SALE_KINDS, centsToCsv, csvRow, splitByTaxRule, tripCostCents } from "@/musikschule/steuer";
 import { extractMailAttachments, readEInvoice, type EInvoice } from "@/musikschule/e-rechnung";
+import type { TripImportRow } from "@/musikschule/fahrtenbuch-import";
 import { loadSchedule } from "@/musikschule/unterricht-service";
 import { dayKey } from "@/musikschule/unterricht";
 
@@ -210,6 +211,53 @@ export async function deleteTrip(db: DatabaseClient, programId: string, id: stri
   });
 }
 
+/** Übernimmt Fahrten aus einer importierten Datei. Fahrten mit gleichem Tag, gleichen Kilometern und gleicher Strecke werden nur einmal angelegt. */
+export async function importTrips(db: DatabaseClient, programId: string, rows: TripImportRow[], actor: string) {
+  if (!rows.length) return { added: 0, duplicates: 0 };
+  const dates = rows.map((row) => row.date).sort();
+  const existing = await db.msTrip.findMany({ where: { programId, date: { gte: new Date(`${dates[0]}T00:00:00Z`), lte: new Date(`${dates[dates.length - 1]}T23:59:59Z`) } }, select: { date: true, distanceKm: true, route: true } });
+  const key = (date: string, km: number, route: string) => `${date}|${km.toFixed(1)}|${route.trim().toLowerCase()}`;
+  const seen = new Set(existing.map((trip) => key(dayKey(trip.date), trip.distanceKm, trip.route)));
+  const fresh = rows.filter((row) => {
+    const k = key(row.date, row.distanceKm, row.route);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (fresh.length) {
+    await db.$transaction(async (tx) => {
+      await tx.msTrip.createMany({ data: fresh.map((row) => ({ id: randomUUID(), programId, date: new Date(`${row.date}T12:00:00`), purpose: row.purpose, route: row.route, distanceKm: row.distanceKm, notes: row.notes, source: "IMPORT", createdBy: actor })) });
+      await audit(tx, programId, actor, "CREATE", "MsTrip", programId, `${fresh.length} Fahrten aus einer Datei übernommen`);
+    });
+  }
+  return { added: fresh.length, duplicates: rows.length - fresh.length };
+}
+
+/** Kilometer und Betrag je Monat, zum Abgleich mit WISO Steuer. */
+export function tripsByMonth(trips: Array<{ date: Date; distanceKm: number }>) {
+  const months = Array.from({ length: 12 }, (_, index) => ({ month: index + 1, count: 0, km: 0, cents: 0 }));
+  for (const trip of trips) {
+    const entry = months[Number(dayKey(trip.date).slice(5, 7)) - 1];
+    entry.count += 1;
+    entry.km = Math.round((entry.km + trip.distanceKm) * 10) / 10;
+    entry.cents += tripCostCents(trip.distanceKm);
+  }
+  return months;
+}
+
+const TRIP_SOURCE: Record<string, string> = { MANUAL: "von Hand", SCHEDULE: "aus Stundenplan", IMPORT: "importiert" };
+
+/** Fahrtenbuch eines Jahres als CSV (Semikolon, UTF-8 mit BOM), zum Nachweis und zum Abgleich mit WISO Steuer. */
+export function tripsCsv(trips: Array<{ date: Date; purpose: string; route: string; distanceKm: number; source: string; notes: string | null }>) {
+  const date = (value: Date) => dayKey(value).split("-").reverse().join(".");
+  const sum = trips.reduce((total, trip) => total + trip.distanceKm, 0);
+  return "\uFEFF" + [
+    csvRow(["Datum", "Zweck", "Strecke", "Kilometer", `Betrag (EUR, ${centsToCsv(KM_RATE_CENTS)} je km)`, "Erfasst", "Notiz"]),
+    ...trips.map((trip) => csvRow([date(trip.date), trip.purpose, trip.route, String(trip.distanceKm).replace(".", ","), centsToCsv(tripCostCents(trip.distanceKm)), TRIP_SOURCE[trip.source] ?? trip.source, trip.notes])),
+    csvRow(["Summe", "", "", (Math.round(sum * 10) / 10).toString().replace(".", ","), centsToCsv(trips.reduce((total, trip) => total + tripCostCents(trip.distanceKm), 0)), "", ""]),
+  ].join("\r\n");
+}
+
 export type TripSuggestion = { date: string; locationId: string; locationName: string; distanceKm: number; purpose: string; route: string };
 
 /**
@@ -326,10 +374,7 @@ export async function buildTaxExport(db: DatabaseClient, programId: string, year
     ...report.expenses.map((expense, index) => csvRow([index + 1, date(expense.date), EXPENSE_CATEGORIES[expense.category as keyof typeof EXPENSE_CATEGORIES] ?? expense.category, expense.description, expense.vendor, centsToCsv(expense.amountCents), PAYMENT_KINDS[expense.paymentMethod as keyof typeof PAYMENT_KINDS] ?? expense.paymentMethod, receiptNames.get(expense.id) ?? "fehlt"])),
   ].join("\r\n"));
 
-  zip.file(`fahrtenbuch-${year}.csv`, bom + [
-    csvRow(["Datum", "Zweck", "Strecke", "Kilometer", `Betrag (EUR, ${centsToCsv(KM_RATE_CENTS)} je km)`]),
-    ...report.trips.map((trip) => csvRow([date(trip.date), trip.purpose, trip.route, String(trip.distanceKm).replace(".", ","), centsToCsv(tripCostCents(trip.distanceKm))])),
-  ].join("\r\n"));
+  zip.file(`fahrtenbuch-${year}.csv`, tripsCsv(report.trips));
 
   zip.file(`euer-uebersicht-${year}.csv`, bom + [
     csvRow(["Bereich", "Posten", "Betrag (EUR)"]),
@@ -349,7 +394,8 @@ export async function buildTaxExport(db: DatabaseClient, programId: string, year
     "Übertragung in WISO Steuer (Anlage EÜR):",
     "- Betriebseinnahmen: Summe aus euer-uebersicht als Einnahmen eines umsatzsteuerlichen Kleinunternehmers eintragen.",
     "- Ausgaben: je Kategorie den passenden Posten in WISO wählen; Einzelaufstellung in ausgaben.csv, Belege im Ordner belege.",
-    "- Fahrten mit dem privaten Pkw: als Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Kilometer aus fahrtenbuch.csv).",
+    `- Fahrten mit dem privaten Pkw: in WISO bei den Fahrtkosten für Fahrzeuge, die nicht zum Betriebsvermögen gehören, ${String(report.tripKm).replace(".", ",")} km eintragen (= ${centsToCsv(report.tripCents)} EUR bei ${centsToCsv(KM_RATE_CENTS)} EUR je km). Einzelnachweis: fahrtenbuch.csv.`,
+    "- WISO Steuer übernimmt keine Fahrtenbuch-Datei. Es reicht die Summe der Kilometer; das Fahrtenbuch aus der App dient als Nachweis fürs Finanzamt.",
     "- Instrumente/Geräte über 800 € netto: nicht sofort abziehbar, in WISO im Anlageverzeichnis mit Abschreibung erfassen.",
     "- Verkäufe (verkaeufe.csv) sind in den Betriebseinnahmen enthalten. Beim Verkauf eines Instruments aus dem Anlageverzeichnis in WISO den Abgang buchen, damit der Restbuchwert als Ausgabe zählt.",
     "",
