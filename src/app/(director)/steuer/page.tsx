@@ -1,7 +1,7 @@
 // Musikschule Phase 5: Steuer – EÜR-Übersicht, Ausgaben mit Belegen, Fahrtenbuch und Export für WISO Steuer.
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeftRight, Calculator, Car, Download, FileText, Mail, Paperclip, Plus, ReceiptEuro as Receipt, Route, ShoppingBag, Tag } from "lucide-react";
+import { ArrowLeftRight, Calculator, Car, FileUp, Download, FileText, Mail, Paperclip, Plus, ReceiptEuro as Receipt, Route, ShoppingBag, Tag } from "lucide-react";
 import { Field } from "@/components/field";
 import { FlashMessage } from "@/components/flash-message";
 import { PageHeader } from "@/components/page-header";
@@ -11,8 +11,8 @@ import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { germanDate } from "@/musikschule/abrechnung-anzeige";
 import { EXPENSE_CATEGORIES, KM_RATE_CENTS, PURCHASE_CATEGORIES, SALE_KINDS, tripCostCents } from "@/musikschule/steuer";
-import { addSuggestedTripsAction, deleteExpenseAction, deleteSaleAction, importEInvoicesAction, deleteTripAction, saveExpenseAction, saveSaleAction, saveTripAction } from "@/musikschule/steuer-actions";
-import { PAYMENT_KINDS, suggestTrips, yearReport } from "@/musikschule/steuer-service";
+import { addSuggestedTripsAction, deleteExpenseAction, deleteSaleAction, importEInvoicesAction, importTripsAction, deleteTripAction, saveExpenseAction, saveSaleAction, saveTripAction } from "@/musikschule/steuer-actions";
+import { PAYMENT_KINDS, suggestTrips, tripsByMonth, yearReport } from "@/musikschule/steuer-service";
 import { addDays, dayKey, formatCents } from "@/musikschule/unterricht";
 
 export const metadata = { title: "Steuer" };
@@ -224,7 +224,28 @@ async function Fahrten({ programId, report, canManage, from, to }: { programId: 
   const suggestions = canManage ? await suggestTrips(getDb(), programId, rangeFrom, rangeTo) : [];
   const locations = await getDb().msLocation.findMany({ where: { programId, active: true }, orderBy: { name: "asc" } });
   return <>
-    {canManage ? <section className="work-panel">
+    <div className="ms-tax-grid ms-trade-grid">
+      <section className="work-panel">
+        <div className="panel-heading"><div><Calculator size={18} /><h2>Für WISO Steuer {report.year}</h2></div>
+          <a className="button small secondary" href={`/api/musikschule/fahrtenbuch/${report.year}`}><Download size={15} />Fahrtenbuch als Datei</a></div>
+        <div className="ms-wiso-km"><strong>{report.tripKm.toLocaleString("de-DE")} km</strong><span>= {formatCents(report.tripCents)} bei {formatCents(KM_RATE_CENTS)} je km</span></div>
+        <p className="ms-muted">In WISO Steuer in der <strong>Anlage EÜR</strong> bei den Fahrtkosten für Fahrzeuge, die <strong>nicht zum Betriebsvermögen</strong> gehören, die Kilometer eintragen. WISO übernimmt keine Fahrtenbuch-Datei, die Summe reicht. Das Fahrtenbuch hier ist dein Nachweis fürs Finanzamt.</p>
+        <table className="ms-euer ms-months"><thead><tr><th>Monat</th><th className="num">Fahrten</th><th className="num">km</th><th className="num">Betrag</th></tr></thead>
+          <tbody>{tripsByMonth(report.trips).filter((month) => month.count).map((month) => <tr key={month.month}><td>{new Date(Date.UTC(report.year, month.month - 1, 15)).toLocaleDateString("de-DE", { month: "long" })}</td><td className="num">{month.count}</td><td className="num">{month.km.toLocaleString("de-DE")}</td><td className="num">{formatCents(month.cents)}</td></tr>)}
+            <tr className="ms-euer-sum"><td>Summe</td><td className="num">{report.trips.length}</td><td className="num">{report.tripKm.toLocaleString("de-DE")}</td><td className="num">{formatCents(report.tripCents)}</td></tr></tbody></table>
+      </section>
+      {canManage ? <section className="work-panel">
+        <div className="panel-heading"><div><FileUp size={18} /><h2>Fahrten aus Datei übernehmen</h2></div></div>
+        <p className="ms-muted">Aus einer Fahrtenbuch-App, aus Excel oder einem anderen Fahrtenbuch als CSV. Erkannt werden Spalten wie Datum, km (oder Kilometerstand Beginn und Ende), Zweck, Von, Nach und Fahrtart. Privatfahrten und Arbeitswege werden ausgelassen, doppelte Fahrten nur einmal übernommen.</p>
+        <form action={importTripsAction} className="ms-einvoice"><input type="hidden" name="jahr" value={report.year} />
+          <label className="ms-dropzone"><FileUp size={22} /><span><strong>CSV-Datei wählen</strong><small>Semikolon oder Komma, aus Excel „CSV (Trennzeichen-getrennt)“</small></span>
+            <input type="file" name="file" required accept=".csv,text/csv,text/plain" /></label>
+          <div className="form-actions"><SubmitButton>Datei übernehmen</SubmitButton></div>
+        </form>
+      </section> : null}
+    </div>
+
+    {canManage ? <section className="work-panel top-gap">
       <div className="panel-heading"><div><Route size={18} /><h2>Fahrten aus dem Stundenplan</h2></div></div>
       <form className="ms-inline-range" action="/steuer"><input type="hidden" name="bereich" value="fahrten" /><input type="hidden" name="jahr" value={report.year} />
         <label>von <input type="date" name="von" defaultValue={rangeFrom} /></label><label>bis <input type="date" name="bis" defaultValue={rangeTo} /></label><button className="button small secondary" type="submit">Anzeigen</button></form>
@@ -256,7 +277,7 @@ async function Fahrten({ programId, report, canManage, from, to }: { programId: 
       <p className="ms-muted">{report.trips.length} Fahrten · {report.tripKm.toLocaleString("de-DE")} km · {formatCents(report.tripCents)} ({formatCents(KM_RATE_CENTS)} je km)</p>
       {report.trips.length ? <ul className="ms-expenses top-gap">{[...report.trips].reverse().map((trip) => <li key={trip.id} className="ms-expense">
         <span className="ms-expense-date">{germanDate(trip.date)}</span>
-        <span className="ms-expense-main"><strong>{trip.route}</strong><small>{trip.purpose}{trip.source === "SCHEDULE" ? " · aus Stundenplan" : ""}</small></span>
+        <span className="ms-expense-main"><strong>{trip.route}</strong><small>{trip.purpose}{trip.source === "SCHEDULE" ? " · aus Stundenplan" : trip.source === "IMPORT" ? " · importiert" : ""}</small></span>
         <span className="ms-expense-amount">{trip.distanceKm.toLocaleString("de-DE")} km<small>{formatCents(tripCostCents(trip.distanceKm))}</small></span>
         <span className="ms-actions">{canManage ? <details className="popover wide"><summary className="button small ghost">Bearbeiten</summary>
           <form action={saveTripAction} className="popover-panel form-grid"><h3>Fahrt bearbeiten</h3><input type="hidden" name="id" value={trip.id} /><input type="hidden" name="jahr" value={report.year} /><input type="hidden" name="locationId" value={trip.locationId ?? ""} />
