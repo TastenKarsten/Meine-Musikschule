@@ -356,6 +356,7 @@ model Program {
   msAiSettings          MsAiSettings?
   msExpenses            MsExpense[]
   msTrips               MsTrip[]
+  msSales               MsSale[]
 }
 
 model StaffUser {
@@ -1896,6 +1897,25 @@ model MsExpense {
   updatedAt     DateTime   @updatedAt
   program       Program    @relation(fields: [programId], references: [id], onDelete: Restrict)
   receipt       MsReceipt?
+
+  @@index([programId, date])
+}
+
+/// Verkauf der Musikschule, z. B. Notenhefte, Zubehör oder ein gebrauchtes Instrument. Zählt als Betriebseinnahme.
+model MsSale {
+  id            String   @id
+  programId     String
+  date          DateTime
+  amountCents   Int
+  kind          String   @default("WARE")
+  description   String
+  buyer         String?
+  paymentMethod String   @default("CASH")
+  notes         String?
+  createdBy     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  program       Program  @relation(fields: [programId], references: [id], onDelete: Restrict)
 
   @@index([programId, date])
 }
