@@ -3,7 +3,8 @@
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { actor, date, optional, run, text } from "@/musikschule/form-helpers";
-import { addSuggestedTrips, deleteExpense, importEInvoices, deleteSale, deleteTrip, saveExpense, saveSale, saveTrip, type ReceiptInput } from "@/musikschule/steuer-service";
+import { parseTripCsv } from "@/musikschule/fahrtenbuch-import";
+import { addSuggestedTrips, deleteExpense, importEInvoices, importTrips, deleteSale, deleteTrip, saveExpense, saveSale, saveTrip, type ReceiptInput } from "@/musikschule/steuer-service";
 import { isDayKey, parseEuroToCents } from "@/musikschule/unterricht";
 
 async function programId() {
@@ -89,4 +90,19 @@ export async function addSuggestedTripsAction(formData: FormData) {
     if (!isDayKey(from) || !isDayKey(to) || from > to) throw new Error("Gültigen Zeitraum wählen.");
     count = await addSuggestedTrips(getDb(), await programId(), from, to, await actor("MANAGE_FINANCIALS"));
   }, () => count ? `${count} Fahrten aus dem Stundenplan übernommen.` : "Keine neuen Fahrten im Stundenplan gefunden.");
+}
+
+export async function importTripsAction(formData: FormData) {
+  let summary = "";
+  await run(back(formData, "fahrten"), "", async () => {
+    const file = formData.get("file");
+    if (!(file instanceof File) || !file.size) throw new Error("CSV-Datei mit Fahrten auswählen.");
+    if (file.size > 5 * 1024 * 1024) throw new Error("Die Datei ist größer als 5 MB.");
+    const parsed = parseTripCsv(new Uint8Array(await file.arrayBuffer()));
+    const result = await importTrips(getDb(), await programId(), parsed.rows, await actor("MANAGE_FINANCIALS"));
+    const parts = [`${result.added === 1 ? "1 Fahrt" : `${result.added} Fahrten`} übernommen.`];
+    if (result.duplicates) parts.push(`${result.duplicates === 1 ? "1 war" : `${result.duplicates} waren`} schon im Fahrtenbuch.`);
+    if (parsed.skipped.length) parts.push(`${parsed.skipped.length === 1 ? "1 Zeile" : `${parsed.skipped.length} Zeilen`} ausgelassen (${[...new Set(parsed.skipped.map((entry) => entry.reason))].join(", ")}).`);
+    summary = parts.join(" ");
+  }, () => summary);
 }

@@ -162,3 +162,11 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - EÜR und WISO-Export: Verkäufe zählen als Betriebseinnahmen, neue Datei `verkaeufe-JAHR.csv`. Warenverkauf zählt zur Kleinunternehmergrenze, der Verkauf gebrauchter Instrumente aus dem Betrieb nicht (§ 19 Abs. 2 UStG).
 - `src/musikschule/e-rechnung.ts`: liest XRechnung (UBL und CII), ZUGFeRD 1 und 2 / Factur-X (PDF mit eingebetteter XML) und gespeicherte E-Mails (.eml, z. B. aus Apple Mail gezogen). Je Rechnung entsteht ein Kauf mit der Originaldatei als Beleg; doppelte Rechnungen werden erkannt. Ohne neue Bibliothek.
 - Beleg-Anzeige: XML-Belege werden als reiner Text ausgeliefert.
+
+## Fahrtenbuch und WISO Steuer
+
+- WISO Steuer (auch auf dem Mac) kann keine Fahrtenbuch-Datei übernehmen. In der Anlage EÜR reicht die Summe der Kilometer. Das WISO-Fahrtenbuch läuft nur unter Windows und liest nur Daten aus Handy-Apps.
+- Steuer → Fahrtenbuch: neuer Bereich „Für WISO Steuer“ mit der Kilometer-Summe, der Stelle in WISO und einer Übersicht je Monat, dazu „Fahrtenbuch als Datei“ (CSV, `/api/musikschule/fahrtenbuch/JAHR`).
+- `src/musikschule/fahrtenbuch-import.ts` (neu): Fahrten aus CSV übernehmen (Fahrtenbuch-Apps, Excel, andere Fahrtenbücher). Spalten werden an den Überschriften erkannt, auch Kilometerstand Beginn/Ende. Privatfahrten und Arbeitswege werden ausgelassen, doppelte Fahrten nur einmal angelegt (Quelle `IMPORT`).
+- `steuer-service.ts`: `importTrips`, `tripsByMonth`, `tripsCsv`; die Fahrtenbuch-Datei im WISO-Export hat jetzt eine Summenzeile, und LIESMICH nennt die einzutragenden Kilometer.
+- Keine Änderung an der Datenbank.
