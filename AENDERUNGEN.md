@@ -154,3 +154,9 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/(director)/unterricht/page.tsx`, `src/musikschule/components/wochen-kalender.tsx`: Verbinden ohne Passwort, neutrale Texte statt „iCloud“
 - Keine Änderung an der Datenbank
 - `tests/musikschule-kalender-mac.test.ts` (neu, erfundene Daten, nachgebildetes Hilfsprogramm)
+
+## Gestaltung im Apple-Stil, Navigation oben
+
+- `src/app/musikschule-apple.css` (neu, nach `globals.css` geladen): Systemschrift (SF auf Mac und iPhone), Apple-Farben, weiche Flächen mit großen Rundungen statt Rahmen, Knöpfe und Bereichs-Reiter als Segment-Steuerung, durchscheinende Leisten, helle Anmeldeseite. `globals.css` aus Band Office bleibt unverändert.
+- `src/components/app-shell.tsx`: Navigation oben statt links. Die Musikschul-Bereiche (Heute, Unterricht, Abrechnung, Warteliste, Bewertung, Steuer, Personen) stehen direkt in der Leiste, alles Weitere und die Verwaltung unter „Mehr“. Inhalte nutzen die volle Fensterbreite. Auf dem iPhone bleibt die Leiste unten.
+- `src/app/layout.tsx`: lädt die neue Gestaltung
