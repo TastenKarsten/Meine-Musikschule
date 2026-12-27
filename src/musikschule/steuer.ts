@@ -25,8 +25,17 @@ export const EXPENSE_CATEGORIES = {
 } as const;
 export type ExpenseCategory = keyof typeof EXPENSE_CATEGORIES;
 
+/** Ausgaben-Kategorien, die im Reiter „Käufe & Verkäufe“ als Käufe erscheinen. Es sind dieselben Datensätze wie unter „Ausgaben“. */
+export const PURCHASE_CATEGORIES = ["WAREN", "NOTEN_LITERATUR", "UNTERRICHTSMATERIAL", "INSTRUMENT_GWG", "INSTRUMENT_AFA"] as const satisfies readonly ExpenseCategory[];
+
+export const SALE_KINDS = {
+  WARE: "Waren, z. B. Notenhefte, Saiten, Zubehör",
+  ANLAGE: "Gebrauchtes Instrument oder Gerät aus der Musikschule",
+} as const;
+export type SaleKind = keyof typeof SALE_KINDS;
+
 export const RECEIPT_TYPES: Record<string, string> = {
-  "image/jpeg": ".jpg", "image/png": ".png", "image/heic": ".heic", "image/heif": ".heif", "image/webp": ".webp", "application/pdf": ".pdf",
+  "image/jpeg": ".jpg", "image/png": ".png", "image/heic": ".heic", "image/heif": ".heif", "image/webp": ".webp", "application/pdf": ".pdf", "application/xml": ".xml",
 };
 export const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 

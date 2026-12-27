@@ -1,7 +1,7 @@
 // Musikschule Phase 5: Steuer – EÜR-Übersicht, Ausgaben mit Belegen, Fahrtenbuch und Export für WISO Steuer.
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Calculator, Car, Download, FileText, Paperclip, Plus, ReceiptEuro as Receipt, Route } from "lucide-react";
+import { ArrowLeftRight, Calculator, Car, Download, FileText, Mail, Paperclip, Plus, ReceiptEuro as Receipt, Route, ShoppingBag, Tag } from "lucide-react";
 import { Field } from "@/components/field";
 import { FlashMessage } from "@/components/flash-message";
 import { PageHeader } from "@/components/page-header";
@@ -10,14 +10,14 @@ import { hasPermission, requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { germanDate } from "@/musikschule/abrechnung-anzeige";
-import { EXPENSE_CATEGORIES, KM_RATE_CENTS, tripCostCents } from "@/musikschule/steuer";
-import { addSuggestedTripsAction, deleteExpenseAction, deleteTripAction, saveExpenseAction, saveTripAction } from "@/musikschule/steuer-actions";
+import { EXPENSE_CATEGORIES, KM_RATE_CENTS, PURCHASE_CATEGORIES, SALE_KINDS, tripCostCents } from "@/musikschule/steuer";
+import { addSuggestedTripsAction, deleteExpenseAction, deleteSaleAction, importEInvoicesAction, deleteTripAction, saveExpenseAction, saveSaleAction, saveTripAction } from "@/musikschule/steuer-actions";
 import { PAYMENT_KINDS, suggestTrips, yearReport } from "@/musikschule/steuer-service";
 import { addDays, dayKey, formatCents } from "@/musikschule/unterricht";
 
 export const metadata = { title: "Steuer" };
 
-type Bereich = "uebersicht" | "ausgaben" | "fahrten";
+type Bereich = "uebersicht" | "ausgaben" | "handel" | "fahrten";
 type Query = { bereich?: string; jahr?: string; bearbeiten?: string; von?: string; bis?: string; success?: string; error?: string };
 
 const SMALL_BUSINESS_LIMIT_CENTS = 25_000_00;
@@ -26,7 +26,7 @@ export default async function SteuerPage({ searchParams }: { searchParams: Promi
   const [query, user] = await Promise.all([searchParams, requireUser()]);
   if (!hasPermission(user, "VIEW_FINANCIALS")) redirect("/today?error=Kein%20Zugriff%20auf%20die%20Steuer.");
   const canManage = hasPermission(user, "MANAGE_FINANCIALS");
-  const bereich: Bereich = query.bereich === "ausgaben" || query.bereich === "fahrten" ? query.bereich : "uebersicht";
+  const bereich: Bereich = query.bereich === "ausgaben" || query.bereich === "handel" || query.bereich === "fahrten" ? query.bereich : "uebersicht";
   const currentYear = Number(dayKey(new Date()).slice(0, 4));
   const year = /^\d{4}$/.test(query.jahr ?? "") ? Number(query.jahr) : currentYear;
   const db = getDb();
@@ -35,6 +35,7 @@ export default async function SteuerPage({ searchParams }: { searchParams: Promi
   const tabs = [
     { key: "uebersicht", label: "Übersicht (EÜR)", icon: Calculator },
     { key: "ausgaben", label: "Ausgaben", icon: Receipt },
+    { key: "handel", label: "Käufe & Verkäufe", icon: ArrowLeftRight },
     { key: "fahrten", label: "Fahrtenbuch", icon: Car },
   ] as const;
   const link = (tab: string, y = year) => `/steuer?bereich=${tab}&jahr=${y}`;
@@ -49,6 +50,7 @@ export default async function SteuerPage({ searchParams }: { searchParams: Promi
     <div className="top-gap">
       {bereich === "uebersicht" ? <Uebersicht report={report} /> : null}
       {bereich === "ausgaben" ? <Ausgaben report={report} canManage={canManage} editId={query.bearbeiten} /> : null}
+      {bereich === "handel" ? <Handel report={report} canManage={canManage} /> : null}
       {bereich === "fahrten" ? await Fahrten({ programId: program.id, report, canManage, from: query.von, to: query.bis }) : null}
     </div>
   </main>;
@@ -61,7 +63,7 @@ function Uebersicht({ report }: { report: Report }) {
   const categories = [...report.byCategory].sort((a, b) => b[1] - a[1]);
   return <>
     <div className="ms-kpis">
-      <div className="ms-kpi"><small>Einnahmen</small><strong>{formatCents(report.incomeCents)}</strong><span>{report.incomeRows.length} Zahlungseingänge</span></div>
+      <div className="ms-kpi"><small>Einnahmen</small><strong>{formatCents(report.incomeCents)}</strong><span>{report.incomeRows.length} Zahlungseingänge{report.sales.length ? `, ${report.sales.length === 1 ? "1 Verkauf" : `${report.sales.length} Verkäufe`}` : ""}</span></div>
       <div className="ms-kpi"><small>Ausgaben</small><strong>{formatCents(report.deductibleExpenseCents)}</strong><span>{report.expenses.length} Ausgaben{report.missingReceipts ? `, ${report.missingReceipts} ohne Beleg` : ""}</span></div>
       <div className="ms-kpi"><small>Fahrtkosten</small><strong>{formatCents(report.tripCents)}</strong><span>{report.tripKm.toLocaleString("de-DE")} km × {formatCents(KM_RATE_CENTS)}</span></div>
       <div className={report.resultCents < 0 ? "ms-kpi ms-kpi-result negative" : "ms-kpi ms-kpi-result"}><small>Überschuss</small><strong>{formatCents(report.resultCents)}</strong><span>ohne Abschreibungen</span></div>
@@ -74,6 +76,8 @@ function Uebersicht({ report }: { report: Report }) {
             <tr className="ms-euer-head"><th colSpan={2}>Betriebseinnahmen (Kleinunternehmer, ohne Umsatzsteuer)</th></tr>
             <tr><td>Unterricht, steuerfrei nach § 4 Nr. 21 UStG</td><td className="num">{formatCents(report.incomeByRule.get("EXEMPT_4_21") ?? 0)}</td></tr>
             <tr><td>Übrige Umsätze nach § 19 UStG</td><td className="num">{formatCents(report.incomeByRule.get("SMALL_BUSINESS_19") ?? 0)}</td></tr>
+            {report.goodsSalesCents ? <tr><td>Verkauf von Waren nach § 19 UStG</td><td className="num">{formatCents(report.goodsSalesCents)}</td></tr> : null}
+            {report.assetSalesCents ? <tr><td>Verkauf gebrauchter Instrumente und Geräte</td><td className="num">{formatCents(report.assetSalesCents)}</td></tr> : null}
             <tr className="ms-euer-sum"><td>Summe Einnahmen</td><td className="num">{formatCents(report.incomeCents)}</td></tr>
             <tr className="ms-euer-head"><th colSpan={2}>Betriebsausgaben</th></tr>
             {categories.filter(([category]) => category !== "INSTRUMENT_AFA").map(([category, cents]) => <tr key={category}><td>{EXPENSE_CATEGORIES[category as keyof typeof EXPENSE_CATEGORIES] ?? category}</td><td className="num">{formatCents(cents)}</td></tr>)}
@@ -86,7 +90,7 @@ function Uebersicht({ report }: { report: Report }) {
       </section>
       <section className="work-panel">
         <div className="panel-heading"><div><Calculator size={18} /><h2>Kleinunternehmergrenze</h2></div></div>
-        <p className="ms-muted">Umsätze nach § 19 UStG in {report.year}. Unterricht nach § 4 Nr. 21 UStG zählt nicht mit. Grenze: 25.000 € im Vorjahr, 100.000 € im laufenden Jahr.</p>
+        <p className="ms-muted">Umsätze nach § 19 UStG in {report.year}, einschließlich Warenverkauf. Unterricht nach § 4 Nr. 21 UStG und der Verkauf gebrauchter Instrumente aus der Musikschule zählen nicht mit. Grenze: 25.000 € im Vorjahr, 100.000 € im laufenden Jahr.</p>
         <div className="ms-meter" role="img" aria-label={`${limitShare} Prozent von 25.000 Euro`}><span style={{ width: `${limitShare}%` }} className={limitShare >= 80 ? "warn" : undefined} /></div>
         <p className="ms-meter-label"><strong>{formatCents(report.smallBusinessTurnoverCents)}</strong> von 25.000,00 € ({limitShare} %)</p>
         <div className="ms-wiso">
@@ -134,6 +138,82 @@ function Ausgaben({ report, canManage, editId }: { report: Report; canManage: bo
       </span>
     </li>)}</ul> : <div className="panel-empty">Noch keine Ausgaben in {report.year}.</div>}
   </section>;
+}
+
+const euro = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+
+function Handel({ report, canManage }: { report: Report; canManage: boolean }) {
+  const purchases = report.expenses.filter((expense) => (PURCHASE_CATEGORIES as readonly string[]).includes(expense.category));
+  const purchaseCents = purchases.reduce((sum, expense) => sum + expense.amountCents, 0);
+  const today = dayKey(new Date());
+  const hidden = <><input type="hidden" name="jahr" value={report.year} /><input type="hidden" name="bereich" value="handel" /></>;
+  const saleFields = (sale?: Report["sales"][number]) => <>
+    <Field label="Datum"><input type="date" name="date" required defaultValue={dayKey(sale?.date ?? new Date())} /></Field>
+    <Field label="Betrag erhalten"><input name="amount" inputMode="decimal" required placeholder="z. B. 12,50" defaultValue={sale ? euro(sale.amountCents) : ""} /></Field>
+    <Field label="Art" wide><select name="kind" defaultValue={sale?.kind ?? "WARE"}>{Object.entries(SALE_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+    <Field label="Was wurde verkauft?" wide><input name="description" required defaultValue={sale?.description ?? ""} placeholder="z. B. Klavierschule Band 1" /></Field>
+    <Field label="Käufer" hint="freiwillig"><input name="buyer" defaultValue={sale?.buyer ?? ""} /></Field>
+    <Field label="Bezahlt per"><select name="paymentMethod" defaultValue={sale?.paymentMethod ?? "CASH"}>{Object.entries(PAYMENT_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+    <Field label="Notiz" wide><input name="notes" defaultValue={sale?.notes ?? ""} /></Field>
+  </>;
+  return <>
+    <div className="ms-kpis">
+      <div className="ms-kpi"><small>Käufe</small><strong>{formatCents(purchaseCents)}</strong><span>{purchases.length === 1 ? "1 Einkauf" : `${purchases.length} Einkäufe`} für die Musikschule</span></div>
+      <div className="ms-kpi"><small>Verkäufe</small><strong>{formatCents(report.salesCents)}</strong><span>{report.sales.length === 1 ? "1 Verkauf" : `${report.sales.length} Verkäufe`}</span></div>
+      <div className="ms-kpi"><small>davon Waren</small><strong>{formatCents(report.goodsSalesCents)}</strong><span>zählt zur Kleinunternehmergrenze</span></div>
+      <div className="ms-kpi"><small>davon gebrauchte Instrumente</small><strong>{formatCents(report.assetSalesCents)}</strong><span>Abgang in WISO buchen</span></div>
+    </div>
+    <div className="ms-tax-grid ms-trade-grid top-gap">
+      <section className="work-panel">
+        <div className="panel-heading"><div><Tag size={18} /><h2>Verkäufe {report.year}</h2></div>
+          {canManage ? <details className="popover wide"><summary className="button small primary"><Plus size={15} />Verkauf erfassen</summary>
+            <form action={saveSaleAction} className="popover-panel form-grid"><h3>Verkauf erfassen</h3>{hidden}{saleFields()}
+              <div className="form-actions field-wide"><SubmitButton>Speichern</SubmitButton></div>
+            </form></details> : null}
+        </div>
+        <p className="ms-muted">Was du an Schüler oder andere verkaufst. Der Betrag zählt als Einnahme ohne Umsatzsteuer (Kleinunternehmer).</p>
+        {report.sales.length ? <ul className="ms-expenses top-gap">{[...report.sales].reverse().map((sale) => <li key={sale.id} className="ms-expense">
+          <span className="ms-expense-date">{germanDate(sale.date)}</span>
+          <span className="ms-expense-main"><strong>{sale.description}</strong><small>{[sale.kind === "ANLAGE" ? "Gebrauchtes Instrument/Gerät" : "Ware", sale.buyer, PAYMENT_KINDS[sale.paymentMethod as keyof typeof PAYMENT_KINDS]].filter(Boolean).join(" · ")}</small></span>
+          <span className="ms-expense-amount">{formatCents(sale.amountCents)}</span>
+          <span className="ms-actions">{canManage ? <details className="popover wide"><summary className="button small ghost">Bearbeiten</summary>
+            <form action={saveSaleAction} className="popover-panel form-grid"><h3>Verkauf bearbeiten</h3><input type="hidden" name="id" value={sale.id} />{hidden}{saleFields(sale)}
+              <div className="form-actions field-wide"><button type="submit" formAction={deleteSaleAction} className="button ghost">Löschen</button><SubmitButton>Speichern</SubmitButton></div>
+            </form></details> : null}</span>
+        </li>)}</ul> : <div className="panel-empty">Noch keine Verkäufe in {report.year}.</div>}
+      </section>
+      <section className="work-panel">
+        <div className="panel-heading"><div><ShoppingBag size={18} /><h2>Käufe {report.year}</h2></div>
+          {canManage ? <details className="popover wide"><summary className="button small primary"><Plus size={15} />Kauf erfassen</summary>
+            <form action={saveExpenseAction} className="popover-panel form-grid"><h3>Kauf mit Beleg</h3>{hidden}
+              <Field label="Datum der Zahlung"><input type="date" name="date" required defaultValue={today} /></Field>
+              <Field label="Betrag (brutto)"><input name="amount" inputMode="decimal" required placeholder="z. B. 24,90" /></Field>
+              <Field label="Was wurde gekauft?" wide><select name="category" defaultValue="WAREN">{PURCHASE_CATEGORIES.map((value) => <option key={value} value={value}>{EXPENSE_CATEGORIES[value]}</option>)}</select></Field>
+              <Field label="Beschreibung" wide><input name="description" required placeholder="z. B. 10 Notenhefte zum Weiterverkauf" /></Field>
+              <Field label="Lieferant"><input name="vendor" placeholder="z. B. Musikhaus" /></Field>
+              <Field label="Bezahlt per"><select name="paymentMethod" defaultValue="TRANSFER">{Object.entries(PAYMENT_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+              <Field label="Beleg (Foto oder PDF)" hint="Auf dem iPhone direkt fotografieren" wide><input type="file" name="receipt" accept="image/*,application/pdf" /></Field>
+              <div className="form-actions field-wide"><SubmitButton>Speichern</SubmitButton></div>
+            </form></details> : null}
+        </div>
+        {canManage ? <form action={importEInvoicesAction} className="ms-einvoice">{hidden}
+          <label className="ms-dropzone"><Mail size={22} /><span><strong>E-Rechnung importieren</strong><small>E-Mail aus Apple Mail hierher ziehen oder XRechnung/ZUGFeRD (PDF, XML) wählen. Mehrere auf einmal gehen auch.</small></span>
+            <input type="file" name="files" multiple required accept=".eml,message/rfc822,application/pdf,.pdf,application/xml,text/xml,.xml" /></label>
+          <div className="ms-einvoice-row"><select name="category" defaultValue="WAREN" aria-label="Kategorie für importierte Rechnungen">{PURCHASE_CATEGORIES.map((value) => <option key={value} value={value}>{EXPENSE_CATEGORIES[value]}</option>)}</select><SubmitButton>Importieren</SubmitButton></div>
+        </form> : null}
+        <p className="ms-muted top-gap">Käufe sind dieselben Einträge wie unter Ausgaben und werden nur einmal gezählt.</p>
+        {purchases.length ? <ul className="ms-expenses top-gap">{[...purchases].reverse().map((expense) => <li key={expense.id} className="ms-expense">
+          <span className="ms-expense-date">{germanDate(expense.date)}</span>
+          <span className="ms-expense-main"><strong>{expense.description}</strong><small>{[EXPENSE_CATEGORIES[expense.category as keyof typeof EXPENSE_CATEGORIES], expense.vendor].filter(Boolean).join(" · ")}</small></span>
+          <span className="ms-expense-amount">{formatCents(expense.amountCents)}</span>
+          <span className="ms-actions">
+            {expense.receipt ? <a className="button small ghost" href={`/api/musikschule/beleg/${expense.id}`} target="_blank" rel="noreferrer"><Paperclip size={14} />Beleg</a> : <span className="pill pill-missing">ohne Beleg</span>}
+            {canManage ? <Link className="button small ghost" href={`/steuer?bereich=ausgaben&jahr=${report.year}&bearbeiten=${expense.id}`}>Bearbeiten</Link> : null}
+          </span>
+        </li>)}</ul> : <div className="panel-empty">Noch keine Käufe in {report.year}.</div>}
+      </section>
+    </div>
+  </>;
 }
 
 async function Fahrten({ programId, report, canManage, from, to }: { programId: string; report: Report; canManage: boolean; from?: string; to?: string }) {

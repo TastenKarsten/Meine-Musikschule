@@ -9,5 +9,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const receipt = await getDb().msReceipt.findUnique({ where: { expenseId: id } });
   if (!receipt) return new Response("Nicht gefunden", { status: 404 });
-  return new Response(Buffer.from(receipt.data), { headers: { "Content-Type": receipt.mimeType, "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(receipt.fileName)}`, "Cache-Control": "private, no-store" } });
+  // E-Rechnungen als XML werden als reiner Text gezeigt, damit der Browser darin nichts ausführt.
+  const contentType = receipt.mimeType === "application/xml" ? "text/plain; charset=utf-8" : receipt.mimeType;
+  return new Response(Buffer.from(receipt.data), { headers: { "Content-Type": contentType, "X-Content-Type-Options": "nosniff", "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(receipt.fileName)}`, "Cache-Control": "private, no-store" } });
 }

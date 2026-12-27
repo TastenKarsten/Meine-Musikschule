@@ -3,7 +3,7 @@
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { actor, date, optional, run, text } from "@/musikschule/form-helpers";
-import { addSuggestedTrips, deleteExpense, deleteTrip, saveExpense, saveTrip, type ReceiptInput } from "@/musikschule/steuer-service";
+import { addSuggestedTrips, deleteExpense, importEInvoices, deleteSale, deleteTrip, saveExpense, saveSale, saveTrip, type ReceiptInput } from "@/musikschule/steuer-service";
 import { isDayKey, parseEuroToCents } from "@/musikschule/unterricht";
 
 async function programId() {
@@ -21,16 +21,48 @@ async function receipt(formData: FormData): Promise<ReceiptInput | null> {
   return { fileName: file.name, mimeType: file.type, data: Buffer.from(await file.arrayBuffer()) };
 }
 
+/** Käufe werden auch im Reiter „Käufe & Verkäufe“ erfasst; danach dorthin zurück. */
+function expenseTab(formData: FormData) {
+  return text(formData, "bereich") === "handel" ? "handel" : "ausgaben";
+}
+
 export async function saveExpenseAction(formData: FormData) {
   const id = text(formData, "id") || undefined;
-  await run(back(formData, "ausgaben"), id ? "Ausgabe gespeichert." : "Ausgabe erfasst.", async () => saveExpense(getDb(), await programId(), {
+  await run(back(formData, expenseTab(formData)), id ? "Ausgabe gespeichert." : "Ausgabe erfasst.", async () => saveExpense(getDb(), await programId(), {
     date: date(formData, "date"), amountCents: parseEuroToCents(text(formData, "amount")), category: text(formData, "category"), description: text(formData, "description"),
     vendor: optional(formData, "vendor"), paymentMethod: text(formData, "paymentMethod"), notes: optional(formData, "notes"),
   }, await receipt(formData), await actor("MANAGE_FINANCIALS"), id));
 }
 
 export async function deleteExpenseAction(formData: FormData) {
-  await run(back(formData, "ausgaben"), "Ausgabe gelöscht.", async () => deleteExpense(getDb(), await programId(), text(formData, "id"), await actor("MANAGE_FINANCIALS")));
+  await run(back(formData, expenseTab(formData)), "Ausgabe gelöscht.", async () => deleteExpense(getDb(), await programId(), text(formData, "id"), await actor("MANAGE_FINANCIALS")));
+}
+
+export async function importEInvoicesAction(formData: FormData) {
+  let summary = "";
+  await run(back(formData, "handel"), "", async () => {
+    const files: ReceiptInput[] = [];
+    for (const entry of formData.getAll("files")) {
+      if (entry instanceof File && entry.size) files.push({ fileName: entry.name, mimeType: entry.type, data: Buffer.from(await entry.arrayBuffer()) });
+    }
+    const results = await importEInvoices(getDb(), await programId(), files, text(formData, "category"), await actor("MANAGE_FINANCIALS"));
+    const imported = results.filter((result) => result.ok);
+    const failed = results.filter((result) => !result.ok);
+    if (!imported.length) throw new Error(failed.map((result) => `${result.fileName}: ${result.error}`).join(" ") || "Keine E-Rechnung gefunden.");
+    summary = `${imported.length === 1 ? "1 E-Rechnung" : `${imported.length} E-Rechnungen`} übernommen. Bitte Kategorie und Zahlungsdatum prüfen.${failed.length ? ` Nicht übernommen: ${failed.map((result) => `${result.fileName} (${result.error})`).join(", ")}` : ""}`;
+  }, () => summary);
+}
+
+export async function saveSaleAction(formData: FormData) {
+  const id = text(formData, "id") || undefined;
+  await run(back(formData, "handel"), id ? "Verkauf gespeichert." : "Verkauf erfasst.", async () => saveSale(getDb(), await programId(), {
+    date: date(formData, "date"), amountCents: parseEuroToCents(text(formData, "amount")), kind: text(formData, "kind"), description: text(formData, "description"),
+    buyer: optional(formData, "buyer"), paymentMethod: text(formData, "paymentMethod"), notes: optional(formData, "notes"),
+  }, await actor("MANAGE_FINANCIALS"), id));
+}
+
+export async function deleteSaleAction(formData: FormData) {
+  await run(back(formData, "handel"), "Verkauf gelöscht.", async () => deleteSale(getDb(), await programId(), text(formData, "id"), await actor("MANAGE_FINANCIALS")));
 }
 
 function km(formData: FormData) {
