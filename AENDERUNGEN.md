@@ -170,3 +170,9 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/musikschule/fahrtenbuch-import.ts` (neu): Fahrten aus CSV übernehmen (Fahrtenbuch-Apps, Excel, andere Fahrtenbücher). Spalten werden an den Überschriften erkannt, auch Kilometerstand Beginn/Ende. Privatfahrten und Arbeitswege werden ausgelassen, doppelte Fahrten nur einmal angelegt (Quelle `IMPORT`).
 - `steuer-service.ts`: `importTrips`, `tripsByMonth`, `tripsCsv`; die Fahrtenbuch-Datei im WISO-Export hat jetzt eine Summenzeile, und LIESMICH nennt die einzutragenden Kilometer.
 - Keine Änderung an der Datenbank.
+
+## Gestaltung im Apple-Stil, Navigation oben
+
+- `src/app/musikschule-apple.css` (neu, nach `globals.css` geladen): Systemschrift (SF auf Mac und iPhone), Apple-Farben, weiche Flächen mit großen Rundungen statt Rahmen, Knöpfe und Bereichs-Reiter als Segment-Steuerung, durchscheinende Leisten, helle Anmeldeseite. `globals.css` aus Band Office bleibt unverändert.
+- `src/components/app-shell.tsx`: Navigation oben statt links. Die Musikschul-Bereiche (Heute, Unterricht, Abrechnung, Warteliste, Bewertung, Steuer, Personen) stehen direkt in der Leiste, alles Weitere und die Verwaltung unter „Mehr“. Inhalte nutzen die volle Fensterbreite. Auf dem iPhone bleibt die Leiste unten.
+- `src/app/layout.tsx`: lädt die neue Gestaltung
