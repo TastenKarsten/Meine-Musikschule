@@ -967,6 +967,8 @@ export async function rolloverOperatingPeriod(
     let graduated = 0;
     for (const student of activeStudents) {
       const profile = student.studentProfile!;
+      // Musikschule: Klassenstufe 0 heißt „keine Angabe“ und wird beim Jahreswechsel nicht verändert.
+      if (profile.grade === 0) continue;
       const graduating = profile.grade >= program.graduationGrade;
       if (graduating) {
         await tx.person.update({ where: { id: student.id }, data: { status: PersonStatus.GRADUATED } });
@@ -1074,8 +1076,10 @@ export async function deleteRepair(db: DatabaseClient, id: string, actor: string
 export type StudentImportRow = {
   firstName: string;
   lastName: string;
-  grade: number;
-  section: string;
+  /** Musikschule: ohne Klassenstufe `null`; neue Schüler bekommen dann 0 („keine Angabe“). */
+  grade: number | null;
+  /** Musikschule: ohne Gruppe `null`, dann keine Gruppenzuordnung. */
+  section: string | null;
   schoolStudentId?: string | null;
 };
 
@@ -1084,30 +1088,36 @@ export async function importStudents(db: DatabaseClient, programId: string, rows
     let created = 0;
     let updated = 0;
     for (const [index, row] of rows.entries()) {
-      if (!row.firstName || !row.lastName || !Number.isFinite(row.grade) || !row.section) {
-        throw new InventoryInvariantError(`Roster row ${index + 1} is missing a required value.`);
+      if (!row.firstName || !row.lastName) {
+        throw new InventoryInvariantError(`Zeile ${index + 1}: Vor- und Nachname fehlen.`);
       }
+      const grade = row.grade !== null && Number.isInteger(row.grade) ? row.grade : null;
       const profile = row.schoolStudentId
         ? await tx.studentProfile.findUnique({ where: { programId_schoolStudentId: { programId, schoolStudentId: row.schoolStudentId } }, include: { person: true } })
-        : await tx.studentProfile.findFirst({ where: { programId, grade: row.grade, person: { firstName: row.firstName, lastName: row.lastName } }, include: { person: true } });
-      const sectionName = row.section.trim().toLowerCase();
-      const group = await tx.group.upsert({
+        : await (async () => {
+          // Musikschule: über den Namen finden; bei gleichnamigen Schülern entscheidet die Klassenstufe.
+          const sameName = await tx.studentProfile.findMany({ where: { programId, person: { firstName: row.firstName, lastName: row.lastName } }, include: { person: true } });
+          if (sameName.length <= 1) return sameName[0] ?? null;
+          return sameName.find((candidate) => candidate.grade === grade) ?? null;
+        })();
+      const sectionName = row.section?.trim().toLowerCase();
+      const group = sectionName ? await tx.group.upsert({
         where: { programId_name: { programId, name: sectionName } },
         update: { active: true },
         create: { id: randomUUID(), programId, name: sectionName, kind: GroupKind.SECTION },
-      });
+      }) : null;
       if (profile) {
         await tx.person.update({ where: { id: profile.personId }, data: { firstName: row.firstName, lastName: row.lastName, status: PersonStatus.ACTIVE } });
-        await tx.studentProfile.update({ where: { personId: profile.personId }, data: { grade: row.grade, schoolStudentId: row.schoolStudentId } });
+        await tx.studentProfile.update({ where: { personId: profile.personId }, data: { ...(grade !== null ? { grade } : {}), ...(row.schoolStudentId ? { schoolStudentId: row.schoolStudentId } : {}) } });
         await tx.personClassification.upsert({ where: { personId_classification: { personId: profile.personId, classification: PersonClassificationType.STUDENT } }, update: {}, create: { personId: profile.personId, classification: PersonClassificationType.STUDENT } });
-        await tx.groupMembership.upsert({ where: { groupId_personId: { groupId: group.id, personId: profile.personId } }, update: { endedAt: null }, create: { id: randomUUID(), groupId: group.id, personId: profile.personId } });
+        if (group) await tx.groupMembership.upsert({ where: { groupId_personId: { groupId: group.id, personId: profile.personId } }, update: { endedAt: null }, create: { id: randomUUID(), groupId: group.id, personId: profile.personId } });
         await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Person", entityId: profile.personId, summary: "Schüler aus Import aktualisiert", fields: Object.keys(row) });
         updated++;
       } else {
         const person = await tx.person.create({ data: { id: randomUUID(), programId, firstName: row.firstName, lastName: row.lastName, status: PersonStatus.ACTIVE } });
-        await tx.studentProfile.create({ data: { personId: person.id, programId, grade: row.grade, schoolStudentId: row.schoolStudentId } });
+        await tx.studentProfile.create({ data: { personId: person.id, programId, grade: grade ?? 0, schoolStudentId: row.schoolStudentId } });
         await tx.personClassification.create({ data: { personId: person.id, classification: PersonClassificationType.STUDENT } });
-        await tx.groupMembership.create({ data: { id: randomUUID(), groupId: group.id, personId: person.id } });
+        if (group) await tx.groupMembership.create({ data: { id: randomUUID(), groupId: group.id, personId: person.id } });
         await appendAudit(tx, { programId, actor, action: "IMPORT", entityType: "Person", entityId: person.id, summary: "Schüler aus Import angelegt", fields: Object.keys(row) });
         created++;
       }

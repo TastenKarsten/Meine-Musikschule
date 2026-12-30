@@ -120,139 +120,58 @@ export function buildDirectDebitXml(file: DirectDebitFile) {
 
 // ---------------------------------------------------------------- CSV-Import (StarMoney-Adressbuch)
 
-const GERMAN_LETTERS = /[äöüÄÖÜß]/g;
-const BROKEN_LETTERS = /[\u0080-\u009f\u00c0-\u00c3\u00d2\u00d3\u00e0-\u00e3\u0160\u0178\u2020-\u2030]/g;
-
-/**
- * Liest UTF-8, sonst Windows-1252 (StarMoney, Excel unter Windows) oder Mac Roman (Excel auf dem Mac,
- * Format „CSV (Trennzeichen-getrennt)“). Bei den beiden alten Kodierungen gewinnt die, die mehr Umlaute ergibt.
- */
-export function decodeCsv(bytes: Uint8Array) {
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    const score = (candidate: string) => (candidate.match(GERMAN_LETTERS)?.length ?? 0) - (candidate.match(BROKEN_LETTERS)?.length ?? 0);
-    const windows = new TextDecoder("windows-1252").decode(bytes);
-    const mac = new TextDecoder("macintosh").decode(bytes);
-    text = score(mac) > score(windows) ? mac : windows;
-  }
-  return text.replace(/^\uFEFF/, "");
-}
-
-/** Erkennt das Trennzeichen an den ersten Zeilen (außerhalb von Anführungszeichen). Excel schreibt manchmal „sep=;“ in die erste Zeile. */
-function detectDelimiter(lines: string[]) {
-  const candidates = [";", "\t", ","];
-  const counts = candidates.map((candidate) => {
-    let total = 0;
-    for (const line of lines) {
-      let quoted = false;
-      for (const char of line) {
-        if (char === '"') quoted = !quoted;
-        else if (!quoted && char === candidate) total += 1;
-      }
-    }
-    return { candidate, total };
-  });
-  return counts.sort((a, b) => b.total - a.total)[0].candidate;
-}
-
-export function parseCsv(input: string): string[][] {
-  let text = input;
-  let delimiter: string | null = null;
-  const sep = /^sep=(.)\s*(\r\n|\r|\n)/i.exec(text);
-  if (sep) { delimiter = sep[1]; text = text.slice(sep[0].length); }
-  // Alte Mac-Dateien trennen Zeilen nur mit CR.
-  delimiter ??= detectDelimiter(text.split(/\r\n|\r|\n/, 6));
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
-    if (quoted) {
-      if (char === '"' && text[index + 1] === '"') { field += '"'; index += 1; }
-      else if (char === '"') quoted = false;
-      else field += char;
-    } else if (char === '"') quoted = true;
-    else if (char === delimiter) { row.push(field); field = ""; }
-    else if (char === "\n" || char === "\r") {
-      if (char === "\r" && text[index + 1] === "\n") index += 1;
-      row.push(field); field = "";
-      if (row.some((value) => value.trim())) rows.push(row);
-      row = [];
-    } else field += char;
-  }
-  row.push(field);
-  if (row.some((value) => value.trim())) rows.push(row);
-  return rows.map((cells) => cells.map((cell) => cell.trim()));
-}
-
-/**
- * Sucht die Kopfzeile: Über der Tabelle stehen in Excel und Numbers oft ein Titel oder leere Zeilen.
- * Liefert die Tabelle ab der ersten Zeile, die `isHeader` erfüllt (geprüft werden die ersten 10 Zeilen).
- */
-export function fromHeaderRow(table: string[][], isHeader: (cells: string[]) => boolean) {
-  const index = table.slice(0, 10).findIndex(isHeader);
-  return index > 0 ? table.slice(index) : table;
-}
+import { parseGermanDate } from "@/musikschule/csv";
+export { decodeCsv, fromHeaderRow, parseCsv, parseGermanDate } from "@/musikschule/csv";
+export { isStarMoneyAddressBook } from "@/musikschule/abrechnung-felder";
 
 import { IMPORT_FIELDS, type ImportField } from "@/musikschule/abrechnung-felder";
 export { IMPORT_FIELDS, type ImportField };
 
+// Reihenfolge innerhalb eines Feldes zählt: Der erste Treffer gewinnt. Das StarMoney-Adressbuch hat z. B. „Firma“ und „Empfänger“;
+// Zahler ist der Empfänger. „Mandat-Art“ ist keine Mandatsreferenz.
 const HEADER_HINTS: Record<ImportField, string[]> = {
-  name: ["name", "name1", "empfänger", "empfaenger", "zahlungspflichtiger", "kontoinhaber", "auftraggeber", "zahlungsempfänger", "firma"],
-  iban: ["iban", "kontonummer/iban", "iban/kontonummer"],
-  mandateReference: ["mandatsreferenz", "mandats-referenz", "mandatsref", "mandat", "mandatsreferenznummer", "mandats-id", "mandatsid"],
-  mandateSignedAt: ["mandatsdatum", "datum des mandats", "unterschriftsdatum", "datum der unterschrift", "ausstellungsdatum", "mandat vom", "mandatsunterschrift", "unterschrieben am"],
-  street: ["straße", "strasse", "str.", "anschrift", "adresse"],
+  name: ["empfänger", "empfaenger", "sepa-begünstigter zeile 1", "sepa-beguenstigter zeile 1", "kontoinhaber", "zahlungspflichtiger", "name", "name1", "auftraggeber", "zahlungsempfänger"],
+  firstName: ["vorname"],
+  lastName: ["nachname", "familienname"],
+  iban: ["sepa-konto-iban", "iban", "kontonummer/iban", "iban/kontonummer"],
+  mandateReference: ["mandat-referenz", "mandatsreferenz", "mandats-referenz", "mandatsref", "mandatsreferenznummer", "mandats-id", "mandatsid"],
+  mandateSignedAt: ["mandat-ausstellungsdatum", "mandatsdatum", "datum des mandats", "unterschriftsdatum", "datum der unterschrift", "ausstellungsdatum", "mandat vom", "mandatsunterschrift", "unterschrieben am"],
+  mandateValid: ["mandat-gültig", "mandat-gueltig", "mandat gültig", "mandat gueltig", "mandat aktiv"],
+  street: ["strasse", "straße", "str.", "anschrift", "adresse"],
   postalCode: ["plz", "postleitzahl"],
   city: ["ort", "stadt", "wohnort"],
   email: ["e-mail", "email", "mail"],
-  phone: ["telefon", "tel", "tel.", "telefonnummer", "handy", "mobil"],
+  phone: ["tel. priv.", "tel. mob.", "telefon", "tel", "tel.", "telefonnummer", "handy", "mobil", "tel. berufl."],
 };
 
 function normalizeHeader(value: string) {
   return value.toLowerCase().replace(/[_]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** Ordnet Spaltenüberschriften den Feldern zu. Unbekannte Spalten bleiben unberücksichtigt. */
+/** Ordnet Spaltenüberschriften den Feldern zu. Erst genaue Treffer in der Reihenfolge der Hinweise, dann Teiltreffer. */
 export function detectColumns(headers: string[]): Partial<Record<ImportField, number>> {
   const mapping: Partial<Record<ImportField, number>> = {};
   const normalized = headers.map(normalizeHeader);
-  for (const field of Object.keys(HEADER_HINTS) as ImportField[]) {
-    const exact = normalized.findIndex((header) => HEADER_HINTS[field].includes(header));
-    const partial = exact >= 0 ? exact : normalized.findIndex((header, index) => !Object.values(mapping).includes(index) && HEADER_HINTS[field].some((hint) => hint.length > 3 && header.includes(hint)));
-    if (partial >= 0 && !Object.values(mapping).includes(partial)) mapping[field] = partial;
+  const used = new Set<number>();
+  const fields = Object.keys(HEADER_HINTS) as ImportField[];
+  for (const field of fields) {
+    for (const hint of HEADER_HINTS[field]) {
+      const index = normalized.findIndex((header, i) => !used.has(i) && header === hint);
+      if (index >= 0) { mapping[field] = index; used.add(index); break; }
+    }
+  }
+  for (const field of fields) {
+    if (mapping[field] !== undefined) continue;
+    const index = normalized.findIndex((header, i) => !used.has(i) && HEADER_HINTS[field].some((hint) => hint.length > 3 && header.includes(hint)));
+    if (index >= 0) { mapping[field] = index; used.add(index); }
   }
   return mapping;
 }
 
-const GERMAN_MONTHS = [/^jan/, /^feb/, /^(mär|mar|mrz)/, /^apr/, /^mai/, /^jun/, /^jul/, /^aug/, /^sep/, /^okt/, /^nov/, /^dez/];
-
-export function parseGermanDate(value: string): string | null {
-  const trimmed = value.trim();
-  let match = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(trimmed);
-  if (match) {
-    const year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
-    const key = `${year}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
-    return new Date(`${key}T00:00:00Z`).toISOString().startsWith(key) ? key : null;
-  }
-  // Lange Schreibweise aus Numbers oder Excel, z. B. „2. März 2026“ oder „02. Mrz. 26“.
-  match = /^(\d{1,2})\.?\s*([A-Za-zÄÖÜäöü]+)\.?\s+(\d{2}|\d{4})$/.exec(trimmed);
-  if (match) {
-    const month = GERMAN_MONTHS.findIndex((pattern) => pattern.test(match![2].toLowerCase())) + 1;
-    if (month) return parseGermanDate(`${match[1]}.${month}.${match[3]}`);
-  }
-  match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(trimmed);
-  if (match) return parseGermanDate(`${match[3]}.${match[2]}.${match[1]}`);
-  match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-  if (match && new Date(`${trimmed}T00:00:00Z`).toISOString().startsWith(trimmed)) return trimmed;
-  return null;
-}
-
 export type ImportRow = {
+  /** Erste Zeile in der Datei; bei zusammengeführten Einträgen alle Zeilen in `lines`. */
   line: number;
+  lines: number[];
   name: string;
   iban: string | null;
   mandateReference: string | null;
@@ -262,8 +181,13 @@ export type ImportRow = {
   city: string | null;
   email: string | null;
   phone: string | null;
+  /** Verhindert die Übernahme. */
   problems: string[];
+  /** Nur zur Info, z. B. „ungültiges Mandat nicht übernommen“. */
+  notes: string[];
 };
+
+const NO = /^(nein|no|0|false|ungültig|ungueltig|inaktiv)$/i;
 
 export function readImportRows(rows: string[][], mapping: Partial<Record<ImportField, number>>): ImportRow[] {
   const cell = (row: string[], field: ImportField) => {
@@ -273,18 +197,69 @@ export function readImportRows(rows: string[][], mapping: Partial<Record<ImportF
   };
   return rows.slice(1).map((row, index) => {
     const problems: string[] = [];
-    const name = cell(row, "name") ?? "";
+    const notes: string[] = [];
+    const name = (cell(row, "name") ?? [cell(row, "firstName"), cell(row, "lastName")].filter(Boolean).join(" ")).replace(/\s+/g, " ").trim();
     if (!name) problems.push("Name fehlt");
     const rawIban = cell(row, "iban");
     const iban = rawIban ? normalizeIban(rawIban) : null;
     if (iban && !isValidIban(iban)) problems.push("IBAN ungültig");
+    let mandateReference = cell(row, "mandateReference");
     const rawDate = cell(row, "mandateSignedAt");
-    const mandateSignedAt = rawDate ? parseGermanDate(rawDate) : null;
+    let mandateSignedAt = rawDate ? parseGermanDate(rawDate) : null;
     if (rawDate && !mandateSignedAt) problems.push("Mandatsdatum unlesbar");
+    const valid = cell(row, "mandateValid");
+    if (mandateReference && valid && NO.test(valid)) {
+      notes.push(`Mandat ${mandateReference} ist in StarMoney nicht gültig und wird nicht übernommen`);
+      mandateReference = null;
+      mandateSignedAt = null;
+    }
     let postalCode = cell(row, "postalCode");
     let city = cell(row, "city");
     const combined = postalCode && !city ? /^(\d{5})\s+(.+)$/.exec(postalCode) : null;
     if (combined) { postalCode = combined[1]; city = combined[2]; }
-    return { line: index + 2, name, iban, mandateReference: cell(row, "mandateReference"), mandateSignedAt, street: cell(row, "street"), postalCode, city, email: cell(row, "email"), phone: cell(row, "phone"), problems };
+    return { line: index + 2, lines: [index + 2], name, iban, mandateReference, mandateSignedAt, street: cell(row, "street"), postalCode, city, email: cell(row, "email"), phone: cell(row, "phone"), problems, notes };
+  });
+}
+
+/**
+ * StarMoney exportiert je Konto und je Mandat eine eigene Zeile mit denselben Kontaktdaten.
+ * Zeilen mit gleichem Namen werden zu einem Zahler zusammengeführt. Ist das nicht eindeutig
+ * (mehrere IBANs, mehrere gültige Mandate oder verschiedene Anschriften), wird nichts geraten:
+ * Der Eintrag bekommt einen Hinweis und wird nicht übernommen.
+ */
+export function mergeImportRows(rows: ImportRow[]): ImportRow[] {
+  const groups = new Map<string, ImportRow[]>();
+  const result: ImportRow[] = [];
+  for (const row of rows) {
+    if (!row.name || row.problems.length) { result.push(row); continue; }
+    const key = row.name.toLowerCase();
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else { const fresh = [row]; groups.set(key, fresh); result.push(row); }
+  }
+  return result.map((row) => {
+    const group = row.problems.length || !row.name ? null : groups.get(row.name.toLowerCase());
+    if (!group || group.length === 1) return row;
+    const distinct = <T,>(values: Array<T | null>) => [...new Set(values.filter((value): value is T => value !== null && value !== ""))];
+    const ibans = distinct(group.map((entry) => entry.iban));
+    const mandates = distinct(group.map((entry) => entry.mandateReference));
+    const addresses = distinct(group.map((entry) => (entry.street || entry.postalCode ? `${(entry.street ?? "").toLowerCase()}|${entry.postalCode ?? ""}` : null)));
+    const problems: string[] = [];
+    if (ibans.length > 1) problems.push(`Unklar: ${ibans.length} IBANs für denselben Namen`);
+    if (mandates.length > 1) problems.push(`Unklar: ${mandates.length} gültige Mandate für denselben Namen`);
+    if (addresses.length > 1) problems.push("Unklar: gleicher Name mit verschiedenen Anschriften");
+    const pick = <K extends keyof ImportRow>(field: K) => group.map((entry) => entry[field]).find((value) => value !== null && value !== "") ?? null;
+    const mandateRow = group.find((entry) => entry.mandateReference);
+    return {
+      ...row,
+      lines: group.map((entry) => entry.line),
+      iban: ibans.length === 1 ? ibans[0] : null,
+      mandateReference: mandates.length === 1 ? mandates[0] : null,
+      mandateSignedAt: mandates.length === 1 ? mandateRow?.mandateSignedAt ?? null : null,
+      street: pick("street") as string | null, postalCode: pick("postalCode") as string | null, city: pick("city") as string | null,
+      email: pick("email") as string | null, phone: pick("phone") as string | null,
+      problems: problems.length ? [...problems, `bitte in StarMoney prüfen (Zeilen ${group.map((entry) => entry.line).join(", ")})`] : [],
+      notes: [...new Set(group.flatMap((entry) => entry.notes))],
+    };
   });
 }

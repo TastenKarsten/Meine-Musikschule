@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { parseGrade } from "@/musikschule/schueler-import";
 import { redirect } from "next/navigation";
 import {
   AssetCategory,
@@ -744,10 +745,10 @@ export async function importStudentsAction(formData: FormData) {
     const { program } = await getProgramContext(getDb());
     const parsed = JSON.parse(textValue(formData, "rowsJson")) as Array<Record<string, string>>;
     const rows: StudentImportRow[] = parsed.map((row) => ({
-      firstName: row.firstName?.trim(), lastName: row.lastName?.trim(), grade: Number(row.grade), section: row.section?.trim(), schoolStudentId: row.schoolStudentId?.trim() || null,
+      firstName: row.firstName?.trim(), lastName: row.lastName?.trim(), grade: parseGrade(row.grade), section: row.section?.trim() || null, schoolStudentId: row.schoolStudentId?.trim() || null,
     }));
     const result = await importStudents(getDb(), program.id, rows, await currentActor("MANAGE_PEOPLE"));
-    successMessage = `Roster import complete: ${result.created} created, ${result.updated} updated.`;
+    successMessage = `Import abgeschlossen: ${result.created} Schüler angelegt, ${result.updated} aktualisiert.`;
   } catch (error) {
     redirect(withMessage("/import", "error", errorMessage(error)));
   }

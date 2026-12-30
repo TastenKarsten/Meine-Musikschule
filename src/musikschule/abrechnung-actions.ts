@@ -3,7 +3,7 @@
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { actor, optional, run, text } from "@/musikschule/form-helpers";
-import { decodeCsv, detectColumns, fromHeaderRow, parseCsv, readImportRows, type ImportField, type ImportRow } from "@/musikschule/abrechnung";
+import { decodeCsv, detectColumns, fromHeaderRow, mergeImportRows, parseCsv, readImportRows, type ImportField, type ImportRow } from "@/musikschule/abrechnung";
 import { addLine, cancelInvoice, createDirectDebitBatch, createManualDraft, createReminder, deleteDraft, deleteLine, importBillingParties, issueInvoice, recordPayment, runBilling, saveInvoiceSettings, setPaymentMethod, updateLine, type LineInput } from "@/musikschule/abrechnung-service";
 import { dayKey, parseEuroToCents } from "@/musikschule/unterricht";
 
@@ -133,7 +133,7 @@ export async function createDirectDebitBatchAction(formData: FormData) {
 
 // ---------------------------------------------------------------- Import (zweistufig: Vorschau, dann Übernahme)
 
-export type ImportState = { step: "start" | "preview" | "done"; error?: string; csv?: string; headers?: string[]; mapping?: Partial<Record<ImportField, number>>; rows?: ImportRow[]; message?: string };
+export type ImportState = { step: "start" | "preview" | "done"; error?: string; csv?: string; headers?: string[]; sourceRows?: number; mapping?: Partial<Record<ImportField, number>>; rows?: ImportRow[]; message?: string };
 
 export async function importStarMoneyAction(_previous: ImportState, formData: FormData): Promise<ImportState> {
   try {
@@ -158,8 +158,8 @@ export async function importStarMoneyAction(_previous: ImportState, formData: Fo
       else mapping[field] = Number(value);
     }
     if (mapping.name === undefined) return { step: "preview", csv, headers, mapping, rows: [], error: "Bitte die Spalte mit dem Namen zuordnen." };
-    const rows = readImportRows(table, mapping);
-    if (formData.get("confirm") !== "1") return { step: "preview", csv, headers, mapping, rows };
+    const rows = mergeImportRows(readImportRows(table, mapping));
+    if (formData.get("confirm") !== "1") return { step: "preview", csv, headers, mapping, rows, sourceRows: table.length - 1 };
     const result = await importBillingParties(getDb(), await programId(), rows, username);
     return { step: "done", message: `${result.created} Rechnungsempfänger übernommen, ${result.skippedExisting} schon vorhanden, ${result.skippedInvalid} fehlerhaft übersprungen.` };
   } catch (error) {
