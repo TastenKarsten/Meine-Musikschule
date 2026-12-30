@@ -176,3 +176,10 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - `src/app/musikschule-apple.css` (neu, nach `globals.css` geladen): Systemschrift (SF auf Mac und iPhone), Apple-Farben, weiche Flächen mit großen Rundungen statt Rahmen, Knöpfe und Bereichs-Reiter als Segment-Steuerung, durchscheinende Leisten, helle Anmeldeseite. `globals.css` aus Band Office bleibt unverändert.
 - `src/components/app-shell.tsx`: Navigation oben statt links. Die Musikschul-Bereiche (Heute, Unterricht, Abrechnung, Warteliste, Bewertung, Steuer, Personen) stehen direkt in der Leiste, alles Weitere und die Verwaltung unter „Mehr“. Inhalte nutzen die volle Fensterbreite. Auf dem iPhone bleibt die Leiste unten.
 - `src/app/layout.tsx`: lädt die neue Gestaltung
+
+## CSV-Importe robuster (Excel, Numbers)
+
+- `src/musikschule/abrechnung.ts`: `decodeCsv` erkennt jetzt auch Mac Roman (Excel für Mac, „CSV (Trennzeichen-getrennt)“). `parseCsv` versteht die Zeile `sep=;` von Excel, Zeilenenden nur mit CR und erkennt das Trennzeichen an mehreren Zeilen. Neu `fromHeaderRow`: Titel- und Leerzeilen über der Tabelle werden übersprungen. `parseGermanDate` liest auch „2. März 2026“ und „2026/3/2“.
+- Fahrten-Import: weitere Kilometer-Spalten („Strecke in km“, „Gefahrene Strecke“, jede Spalte mit „km“), Datum mit Uhrzeit oder ausgeschrieben.
+- StarMoney-Import: Titelzeilen über der Kopfzeile werden übersprungen.
+- Keine Änderung an der Datenbank.

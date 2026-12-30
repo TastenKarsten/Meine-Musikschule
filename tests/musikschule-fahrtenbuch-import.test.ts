@@ -50,6 +50,24 @@ describe("Musikschule: Fahrten-Import lesen", () => {
   });
 });
 
+describe("Musikschule: typische Exporte aus Excel und Numbers", () => {
+  const macRoman = (text: string) => Uint8Array.from([...text].map((char) => ({ "ä": 0x8a, "ö": 0x9a, "ü": 0x9f, "ß": 0xa7 } as Record<string, number>)[char] ?? char.charCodeAt(0)));
+
+  it("liest Excel für Mac (Mac Roman, nur CR als Zeilenende)", () => {
+    expect(parseTripCsv(macRoman(`Datum;Strecke;Zweck;Kilometer\r02.03.${JAHR};Wohnung - Gotha;Schülerbesuch;18,4\r`)).rows[0]).toMatchObject({ purpose: "Schülerbesuch", distanceKm: 18.4 });
+  });
+
+  it("überspringt „sep=;“, Titel- und Leerzeilen über der Tabelle", () => {
+    expect(parseTripCsv(enc(`sep=;\nDatum;Strecke;Zweck;km\n02.03.${JAHR};A - B;Unterricht;5\n`)).rows).toHaveLength(1);
+    expect(parseTripCsv(enc(`Fahrtenbuch ${JAHR};;;\n;;;\nDatum;Strecke;Zweck;km\n02.03.${JAHR};A - B;Unterricht;5\n`)).rows).toHaveLength(1);
+  });
+
+  it("versteht ausgeschriebene Daten und weitere Kilometer-Spalten", () => {
+    expect(parseTripCsv(enc(`Datum;Strecke;Zweck;Strecke in km\n2. März ${JAHR};A - B;Unterricht;5\n`)).rows[0]).toMatchObject({ date: `${JAHR}-03-02`, distanceKm: 5 });
+    expect(parseTripCsv(enc(`Datum;Abfahrt;Ziel;Anlass;Gefahrene Strecke\n2. Mai ${JAHR} 14:10;A;B;Unterricht;5\n`)).rows[0]).toMatchObject({ date: `${JAHR}-05-02`, route: "A – B", purpose: "Unterricht" });
+  });
+});
+
 describe("Musikschule: Fahrten übernehmen und für WISO ausgeben", () => {
   it("legt Fahrten nur einmal an und rechnet Monate und Datei", async () => {
     const rows = parseTripCsv(enc(`Datum;km;Strecke;Zweck\n02.03.${JAHR};18,4;Wohnung – Erfurt-Nord;Unterricht\n02.03.${JAHR};18,4;Wohnung – Erfurt-Nord;Unterricht\n10.04.${JAHR};10;Wohnung – Weimar;Fortbildung\n`)).rows;

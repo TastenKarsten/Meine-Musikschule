@@ -3,7 +3,7 @@
 import { getDb } from "@/lib/db";
 import { getProgram } from "@/lib/program-context";
 import { actor, optional, run, text } from "@/musikschule/form-helpers";
-import { decodeCsv, detectColumns, parseCsv, readImportRows, type ImportField, type ImportRow } from "@/musikschule/abrechnung";
+import { decodeCsv, detectColumns, fromHeaderRow, parseCsv, readImportRows, type ImportField, type ImportRow } from "@/musikschule/abrechnung";
 import { addLine, cancelInvoice, createDirectDebitBatch, createManualDraft, createReminder, deleteDraft, deleteLine, importBillingParties, issueInvoice, recordPayment, runBilling, saveInvoiceSettings, setPaymentMethod, updateLine, type LineInput } from "@/musikschule/abrechnung-service";
 import { dayKey, parseEuroToCents } from "@/musikschule/unterricht";
 
@@ -146,7 +146,7 @@ export async function importStarMoneyAction(_previous: ImportState, formData: Fo
       if (file.size > 2_000_000) return { step: "start", error: "Die Datei ist zu groß (höchstens 2 MB)." };
       csv = decodeCsv(new Uint8Array(await file.arrayBuffer()));
     }
-    const table = parseCsv(csv);
+    const table = fromHeaderRow(parseCsv(csv), (cells) => detectColumns(cells).name !== undefined);
     if (table.length < 2) return { step: "start", error: "Die Datei enthält keine Einträge." };
     const headers = table[0];
     const detected = detectColumns(headers);

@@ -1,6 +1,6 @@
 // Musikschule: Fahrten aus einer CSV-Datei übernehmen, z. B. aus einer Fahrtenbuch-App, aus Excel oder einem anderen Fahrtenbuch.
 // Spalten werden an den Überschriften erkannt. Privatfahrten und Wege zwischen Wohnung und fester Arbeitsstätte werden ausgelassen.
-import { decodeCsv, parseCsv, parseGermanDate } from "@/musikschule/abrechnung";
+import { decodeCsv, fromHeaderRow, parseCsv, parseGermanDate } from "@/musikschule/abrechnung";
 
 export type TripImportRow = { line: number; date: string; distanceKm: number; purpose: string; route: string; notes: string | null };
 export type TripImportResult = { rows: TripImportRow[]; skipped: Array<{ line: number; reason: string }>; columns: string[] };
@@ -13,9 +13,9 @@ type Field = "kmStart" | "kmEnd" | "distance" | "date" | "from" | "to" | "route"
 const HINTS: Array<[Field, string[]]> = [
   ["kmStart", ["km-stand start", "km-stand beginn", "km-stand abfahrt", "kilometerstand start", "kilometerstand beginn", "kilometerstand abfahrt", "km start", "km beginn", "anfangskilometer", "anfangs-km", "start km", "km-stand von", "odometer start"]],
   ["kmEnd", ["km-stand ende", "km-stand ziel", "km-stand ankunft", "kilometerstand ende", "kilometerstand ziel", "kilometerstand ankunft", "km ende", "endkilometer", "end-km", "ende km", "km-stand bis", "odometer end"]],
-  ["distance", ["km", "kilometer", "gefahrene km", "gefahrene kilometer", "strecke (km)", "strecke km", "distanz", "distanz (km)", "entfernung", "entfernung (km)", "betriebliche km", "geschäftliche km", "km gesamt", "distance"]],
+  ["distance", ["km", "kilometer", "gefahrene km", "gefahrene kilometer", "strecke (km)", "strecke km", "strecke in km", "gefahrene strecke", "distanz", "distanz (km)", "entfernung", "entfernung (km)", "betriebliche km", "geschäftliche km", "km gesamt", "distance", "distance (km)", "fahrstrecke"]],
   ["date", ["datum", "fahrtdatum", "datum beginn", "datum start", "abfahrt datum", "beginn", "start", "date", "tag"]],
-  ["from", ["von", "startort", "abfahrtsort", "start adresse", "startadresse", "ausgangsort", "abfahrt ort", "from"]],
+  ["from", ["von", "startort", "abfahrtsort", "start adresse", "startadresse", "ausgangsort", "abfahrt ort", "abfahrt", "from"]],
   ["to", ["nach", "ziel", "zielort", "reiseziel", "fahrtziel", "zieladresse", "ziel adresse", "ankunft ort", "to"]],
   ["route", ["strecke", "route", "fahrtstrecke", "reiseroute", "von - nach", "von-nach", "von/nach"]],
   ["purpose", ["zweck", "reisezweck", "fahrtzweck", "grund", "anlass", "reisegrund", "fahrtgrund", "purpose"]],
@@ -37,6 +37,11 @@ export function detectTripColumns(headers: string[]) {
     if (index < 0) index = normalized.findIndex((header, i) => !used.has(i) && hints.some((hint) => hint.length > 3 && header.includes(hint)));
     if (index >= 0) { mapping[field] = index; used.add(index); }
   }
+  // Letzter Versuch für die Kilometer: jede noch freie Spalte mit „km“ oder „kilometer“ im Namen, außer Kilometerständen.
+  if (mapping.distance === undefined && (mapping.kmStart === undefined || mapping.kmEnd === undefined)) {
+    const index = normalized.findIndex((header, i) => !used.has(i) && /\bkm\b|kilometer/.test(header) && !/stand/.test(header));
+    if (index >= 0) { mapping.distance = index; used.add(index); }
+  }
   return mapping;
 }
 
@@ -50,15 +55,16 @@ export function parseKm(value: string): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
+/** Datum, auch mit Uhrzeit dahinter („02.03.2026 14:10“) oder ausgeschrieben („2. März 2026“). */
 function dateOf(value: string) {
-  const first = value.trim().split(/[ T]/)[0];
-  return parseGermanDate(first);
+  const trimmed = value.trim();
+  return parseGermanDate(trimmed) ?? parseGermanDate(trimmed.split(/[ T]/)[0]) ?? parseGermanDate(trimmed.replace(/[ ,T]+\d{1,2}:\d{2}(:\d{2})?( ?uhr)?$/i, ""));
 }
 
 const PRIVATE = /privat|wohnung.*arbeit|arbeitsweg|arbeitsstätte|arbeitsstaette|pendel/i;
 
 export function parseTripCsv(bytes: Uint8Array): TripImportResult {
-  const table = parseCsv(decodeCsv(bytes));
+  const table = fromHeaderRow(parseCsv(decodeCsv(bytes)), (cells) => detectTripColumns(cells).date !== undefined);
   if (table.length < 2) throw new Error("Die Datei enthält keine Fahrten. Erwartet wird eine Kopfzeile und darunter je Fahrt eine Zeile.");
   if (table.length > MAX_ROWS + 1) throw new Error(`Bitte höchstens ${MAX_ROWS} Fahrten auf einmal übernehmen.`);
   const [headers, ...lines] = table;

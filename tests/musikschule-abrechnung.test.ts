@@ -66,6 +66,12 @@ describe("Musikschule: Abrechnung – Hilfen", () => {
     expect(parsed[1]).toMatchObject({ postalCode: "99084", city: "Erfurt", problems: [] });
     expect(parsed[2].problems).toEqual(["IBAN ungültig", "Mandatsdatum unlesbar"]);
     expect(parseGermanDate("1.2.27")).toBe("2027-02-01");
+    expect(parseGermanDate("2. März 2027")).toBe("2027-03-02");
+    expect(parseGermanDate("2. Mai 2027")).toBe("2027-05-02");
+    expect(parseGermanDate("2027/3/2")).toBe("2027-03-02");
+    expect(parseGermanDate("31. Februar 2027")).toBeNull();
+    expect(parseCsv("sep=,\nName,IBAN\nA,B\n")).toEqual([["Name", "IBAN"], ["A", "B"]]);
+    expect(parseCsv(decodeCsv(Uint8Array.from([0x4e, 0x61, 0x6d, 0x65, 0x0d, 0x4d, 0x9f, 0x6c, 0x6c, 0x65, 0x72, 0x0d])))).toEqual([["Name"], ["Müller"]]);
   });
 });
 
