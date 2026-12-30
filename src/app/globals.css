@@ -1500,3 +1500,9 @@ a.ms-card-row:hover, .ms-card-row.current { border-color: var(--brand-line); bac
 }
 .wk-scope input[type="radio"] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--brand); box-shadow: none; }
 .wk-dialog { overflow: auto; }
+
+/* Musikschule: Import, ausgelassene Zeilen */
+.import-problems { margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #fff8e6; color: #7a4d00; font-size: 14px; }
+.import-problems p { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; margin: 0; }
+.import-problems ul { margin: 8px 0 0; padding-left: 20px; }
+.ms-row-problem td { background: #fff8e6; }

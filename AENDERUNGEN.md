@@ -183,3 +183,11 @@ Ausgangsstand: Band Office Commit `4f74c5f` (Desktop v0.1.0-alpha.17)
 - Fahrten-Import: weitere Kilometer-Spalten („Strecke in km“, „Gefahrene Strecke“, jede Spalte mit „km“), Datum mit Uhrzeit oder ausgeschrieben.
 - StarMoney-Import: Titelzeilen über der Kopfzeile werden übersprungen.
 - Keine Änderung an der Datenbank.
+
+## StarMoney-Adressbuch und Schüler-Import
+
+- Abrechnung → Import aus StarMoney: Spalten des Original-Exports (44 Spalten) werden richtig erkannt: Name aus „Empfänger“ (sonst Vorname + Nachname), IBAN aus „SEPA-Konto-IBAN“, Mandat aus „Mandat-Referenz“, „Mandat-Ausstellungsdatum“ und „Mandat-Gültig“. Vorher wurden „Firma“ und „Mandat-Art“ genommen.
+- `mergeImportRows`: StarMoney schreibt Konto und Mandat in getrennte Zeilen. Zeilen mit gleichem Namen werden zu einem Zahler zusammengeführt. Mehrere IBANs, mehrere gültige Mandate oder verschiedene Anschriften unter einem Namen werden nicht geraten, sondern in der Vorschau als „Unklar“ gezeigt und nicht übernommen. Ungültige Mandate werden nicht übernommen.
+- Personen → Daten importieren (Schüler): erkennt das StarMoney-Adressbuch und verweist auf die Abrechnung. Pflicht sind nur noch Vor- und Nachname (auch aus einer Spalte „Name“); Klassenstufe und Gruppe sind freiwillig. Vollständige Zeilen werden übernommen, unvollständige je Zeile mit dem fehlenden Wert angezeigt. Deutsche Überschriften werden erkannt; Excel für Mac, `sep=;` und Titelzeilen gehen auch hier.
+- Klassenstufe 0 bedeutet „keine Angabe“: angezeigt als „–“, beim Jahreswechsel nicht verändert. Keine Änderung an der Datenbankstruktur.
+- `src/musikschule/csv.ts` (neu): CSV-Helfer ohne Server-Abhängigkeiten, auch im Browser nutzbar.
